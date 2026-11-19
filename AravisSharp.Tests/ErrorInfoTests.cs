@@ -111,6 +111,43 @@ public class ErrorInfoTests
         GC.KeepAlive(device);
     }
 
+    // === #20: the read accessors of GenICamNode no longer drop the GError ===
+
+    // A command node has no value: Aravis sets a real GError. It reports it with the code
+    // of the setter (ARV_GC_ERROR_SET_FROM_STRING_UNDEFINED, 11), in 0.8.36.
+    private const int GcErrorSetFromStringUndefined = 11;
+
+    [NativeFact]
+    public void GenICamNode_GetValueAsString_OnACommandNode_ShouldThrowWithTheGErrorDomainAndCode()
+    {
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        using var device = camera.GetDevice();
+        using var node = HandleLifetimeTests.OpenNode(device, "AcquisitionStart");
+
+        var ex = Assert.Throws<AravisException>(() => node.GetValueAsString());
+
+        Assert.Equal(GcErrorDomain, ex.Domain);
+        Assert.Equal(GcErrorSetFromStringUndefined, ex.Code);
+        Assert.False(string.IsNullOrEmpty(ex.Message));
+        // The node and the camera are still usable afterwards.
+        Assert.True(node.IsImplemented());
+        Assert.True(camera.GetIntegerFeature("Width") > 0);
+    }
+
+    [NativeFact]
+    public void GenICamNode_ReadAccessors_WithoutANativeError_ShouldReturnTheValue()
+    {
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        using var device = camera.GetDevice();
+        using var node = HandleLifetimeTests.OpenNode(device, "Width");
+
+        Assert.Equal(camera.GetIntegerFeature("Width").ToString(System.Globalization.CultureInfo.InvariantCulture), node.GetValueAsString());
+        Assert.True(node.IsAvailable());
+        Assert.True(node.IsImplemented());
+        // Width is writable while no acquisition runs.
+        Assert.False(node.IsLocked());
+    }
+
     [NativeFact]
     public void NodeMap_UnknownFeature_ShouldKeepItsExceptionTypeAndCarryTheGError()
     {
