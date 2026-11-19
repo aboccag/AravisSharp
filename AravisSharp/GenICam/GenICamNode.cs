@@ -57,79 +57,79 @@ public class GenICamNode : IDisposable
         NodeType = DetermineNodeType();
     }
 
+    /// <summary>Whether the feature is available (the GenICam <c>pIsAvailable</c> condition).</summary>
+    /// <exception cref="AravisException">Aravis could not evaluate it; <see cref="AravisException.Domain"/> and <see cref="AravisException.Code"/> identify the native error.</exception>
+    /// <exception cref="ObjectDisposedException">The node or its camera has been disposed.</exception>
     public bool IsAvailable()
     {
         using var lease = AcquireOwner();
-        IntPtr error = IntPtr.Zero;
-        try
-        {
-            return AravisNative.arv_gc_feature_node_is_available(lease.Handle, out error);
-        }
-        finally
-        {
-            GLibNative.ClearError(ref error);
-        }
+        bool available = AravisNative.arv_gc_feature_node_is_available(lease.Handle, out IntPtr error);
+        ThrowOnError(ref error);
+        return available;
     }
 
+    /// <summary>Whether the camera implements the feature (the GenICam <c>pIsImplemented</c> condition).</summary>
+    /// <exception cref="AravisException">Aravis could not evaluate it; <see cref="AravisException.Domain"/> and <see cref="AravisException.Code"/> identify the native error.</exception>
+    /// <exception cref="ObjectDisposedException">The node or its camera has been disposed.</exception>
     public bool IsImplemented()
     {
         using var lease = AcquireOwner();
-        IntPtr error = IntPtr.Zero;
-        try
-        {
-            return AravisNative.arv_gc_feature_node_is_implemented(lease.Handle, out error);
-        }
-        finally
-        {
-            GLibNative.ClearError(ref error);
-        }
+        bool implemented = AravisNative.arv_gc_feature_node_is_implemented(lease.Handle, out IntPtr error);
+        ThrowOnError(ref error);
+        return implemented;
     }
 
+    /// <summary>Whether the feature is locked, that is not writable now (the GenICam <c>pIsLocked</c> condition).</summary>
+    /// <exception cref="AravisException">Aravis could not evaluate it; <see cref="AravisException.Domain"/> and <see cref="AravisException.Code"/> identify the native error.</exception>
+    /// <exception cref="ObjectDisposedException">The node or its camera has been disposed.</exception>
     public bool IsLocked()
     {
         using var lease = AcquireOwner();
-        IntPtr error = IntPtr.Zero;
-        try
-        {
-            return AravisNative.arv_gc_feature_node_is_locked(lease.Handle, out error);
-        }
-        finally
-        {
-            GLibNative.ClearError(ref error);
-        }
+        bool locked = AravisNative.arv_gc_feature_node_is_locked(lease.Handle, out IntPtr error);
+        ThrowOnError(ref error);
+        return locked;
     }
 
+    /// <summary>Gets the value of the feature as a string.</summary>
+    /// <exception cref="AravisException">
+    /// The value could not be read, or the feature has none (a command, for example);
+    /// <see cref="AravisException.Domain"/> and <see cref="AravisException.Code"/> identify the native error.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">The node or its camera has been disposed.</exception>
     public string? GetValueAsString()
     {
         using var lease = AcquireOwner();
-        IntPtr error = IntPtr.Zero;
-        try
-        {
-            IntPtr valuePtr = AravisNative.arv_gc_feature_node_get_value_as_string(lease.Handle, out error);
-            return Marshal.PtrToStringUTF8(valuePtr);
-        }
-        finally
-        {
-            GLibNative.ClearError(ref error);
-        }
+        // Transfer none: the string belongs to the node, and is copied while the lease is held.
+        IntPtr valuePtr = AravisNative.arv_gc_feature_node_get_value_as_string(lease.Handle, out IntPtr error);
+        ThrowOnError(ref error);
+        return Marshal.PtrToStringUTF8(valuePtr);
     }
 
+    /// <summary>Sets the value of the feature from a string.</summary>
+    /// <exception cref="AravisException">Aravis refused the value; <see cref="AravisException.Domain"/> and <see cref="AravisException.Code"/> identify the native error.</exception>
+    /// <exception cref="ObjectDisposedException">The node or its camera has been disposed.</exception>
     public void SetValueFromString(string value)
     {
         using var lease = AcquireOwner();
         IntPtr valuePtr = Marshal.StringToCoTaskMemUTF8(value);
-        IntPtr error = IntPtr.Zero;
         try
         {
-            AravisNative.arv_gc_feature_node_set_value_from_string(lease.Handle, valuePtr, out error);
-            if (error != IntPtr.Zero)
-                throw AravisException.TakeGError(ref error);
+            AravisNative.arv_gc_feature_node_set_value_from_string(lease.Handle, valuePtr, out IntPtr error);
+            ThrowOnError(ref error);
         }
         finally
         {
-            GLibNative.ClearError(ref error);
             Marshal.FreeCoTaskMem(valuePtr);
         }
+    }
+
+    // The one error check of the accessors: a GError set by Aravis becomes an AravisException
+    // with its domain and code. Called right after the native call, with nothing in between
+    // that could throw; TakeGError frees the GError.
+    private static void ThrowOnError(ref IntPtr error)
+    {
+        if (error != IntPtr.Zero)
+            throw AravisException.TakeGError(ref error);
     }
 
     private GenICamNodeType DetermineNodeType()
