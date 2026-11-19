@@ -60,6 +60,11 @@ at `fbc62eb`, before any change. `NON VÉRIFIÉ` marks what was not checked.
    Recommendation: (a): a public class nobody can construct is either missing a factory or
    should not be public.
 
+## Gate 1 decision
+
+2026-11-19, alex: 1a and 2a. The four accessors throw through one shared check; the
+reachability of `GenICamNode` is issue #22.
+
 ## Plan
 
 1. Red tests in `ErrorInfoTests`: `GetValueAsString` on `AcquisitionStart` (domain and
