@@ -1,0 +1,72 @@
+# Spec: GenICamNode read accessors and the GError
+
+Issue #20, level standard, type change, zone genicam. Written on 2026-11-19 against `main`
+at `fbc62eb`, before any change. `NON VÉRIFIÉ` marks what was not checked.
+
+## Premises checked on `fbc62eb`
+
+- `GenICamNode.IsAvailable`, `IsImplemented`, `IsLocked` and `GetValueAsString`
+  (`AravisSharp/GenICam/GenICamNode.cs:60-114`) pass a `GError` pointer to Aravis and then
+  only clear it (`GLibNative.ClearError`): a native error becomes `false` or `null`.
+  `SetValueFromString` on the same class throws through `AravisException.TakeGError`
+  (`:116-132`), with the domain and code that #10 added.
+- **No user of the library can reach these members.** The constructor of `GenICamNode` is
+  internal, in v0.8.36 already (`git show v0.8.36:AravisSharp/GenICam/GenICamNode.cs`, line
+  22) and today (`:34`), and no public member of the library returns a `GenICamNode`:
+  `NodeMap.GetNode` returns a `FeatureInfo`. The class is public, but only the test project
+  constructs it, through `InternalsVisibleTo`. The behaviour change therefore breaks no
+  caller.
+- Measured on the Fake camera with a throw-away probe over its 25 features: Aravis sets a
+  real `GError` in `arv_gc_feature_node_get_value_as_string` for the three command nodes
+  (`AcquisitionStart`, `AcquisitionStop`, `TriggerSoftware`: `arv-gc-error-quark`, code 11,
+  "Don't know how to set value from string"). `arv_gc_feature_node_is_available`,
+  `_is_implemented` and `_is_locked` set no error on any of the 25 features: an error of
+  these three cannot be provoked on the Fake camera.
+- `FeatureDetails.FromNode` calls the same four functions and also clears their errors
+  (`AravisSharp/GenICam/FeatureDetails.cs:79-97`). That path is public
+  (`NodeMap.GetFeatureDetails`) and its behaviour was decided in #10: feature metadata is
+  optional, an Aravis error leaves the field unset. Out of scope here.
+- `ErrorInfoTests` already builds a `GenICamNode` on the Fake camera and checks the domain
+  and code of a real `GError` from `SetValueFromString`
+  (`AravisSharp.Tests/ErrorInfoTests.cs:86-110`), and has a helper that creates a `GError`
+  with `g_error_new_literal` (`:130-150`).
+
+## Acceptance criteria
+
+| # | Must happen | Must NOT happen |
+|---|---|---|
+| AC-1 | Each accessor decided at gate 1 (question 1) throws `AravisException` with the domain and code of the native `GError`, through `AravisException.TakeGError`, like `SetValueFromString`; the `GError` is freed exactly once. | A `GError` leaked or freed twice; an error turned into `false` or `null`. |
+| AC-2 | `GetValueAsString` on a command node of the Fake camera throws `AravisException` with domain `arv-gc-error-quark` and code 11: a test with a real `GError`, red against `main` first. | A test with a synthetic error only. |
+| AC-3 | The accessors still return the value when Aravis sets no error: `GetValueAsString` on `Width`, and the three `Is*` on an ordinary feature. | A regression on the normal path. |
+| AC-4 | Disposal is still checked first: `ObjectDisposedException` after the node or its camera is disposed. `LeaseCoverageTests` still passes. | — |
+| AC-5 | XML docs of the changed accessors name the exception; changelog entry, saying that no public member returns a `GenICamNode` in v0.8.36. | — |
+| AC-6 | The whole suite passes on the Fake camera, net8.0 and net10.0. No change to `aravis/` or to the P/Invoke declarations. | — |
+
+## Open questions (gate 1)
+
+1. **Which accessors throw.**
+   - (a) All four, through one shared check. Get and set agree, and an `IsAvailable` that
+     could not be evaluated no longer looks like "not available". For the three `Is*` the
+     error path cannot be tested with a real `GError` on the Fake camera (see the
+     premises): it is the same shared check as `GetValueAsString`, which is tested.
+   - (b) `GetValueAsString` only, the one whose error is real and testable. The three `Is*`
+     keep answering `false` on an error.
+
+   Recommendation: (a).
+2. **`GenICamNode` cannot be obtained through the public API.** This issue only fixes its
+   accessors. Whether the class should be made reachable (for example a `NodeMap` method
+   returning a node) or removed from the public surface is a separate decision.
+   (a) Open a follow-up issue for it. (b) Leave it.
+   Recommendation: (a): a public class nobody can construct is either missing a factory or
+   should not be public.
+
+## Plan
+
+1. Red tests in `ErrorInfoTests`: `GetValueAsString` on `AcquisitionStart` (domain and
+   code), and the normal path of the four accessors.
+2. The shared check and the accessors decided; XML docs; changelog.
+3. Whole suite on the Fake camera, net8.0 and net10.0.
+4. Reviews: OCR and `ecc:csharp-reviewer`.
+5. Hardware: `ErrorInfoTests` and `HandleLifetimeTests` on one real camera (the node
+   accessors on real GenICam data).
+6. Merge `--no-ff` with `Closes #20`.
