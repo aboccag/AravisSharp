@@ -108,7 +108,6 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   command feature now throws. No public member returns a `GenICamNode` in v0.8.36, so no
   caller is affected (#20).
 
-
 ### Fixed
 - The declarations of `arv_camera_gv_get_packet_size` and `arv_camera_gv_auto_packet_size`
   return `uint`, as the `guint` of Aravis; `Camera.GvGetPacketSize` still returns `int`
