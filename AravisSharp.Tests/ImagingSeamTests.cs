@@ -144,6 +144,30 @@ public class ImagingSeamTests
         foreach (var exception in new[] { "ArgumentNullException", "ObjectDisposedException", "InvalidOperationException", "NotSupportedException" })
             Assert.Contains($"T:System.{exception}", exceptions);
         Assert.Contains("push", readImage.Element("remarks")?.Value ?? "", StringComparison.OrdinalIgnoreCase);
+
+        // The conversions and the constructor document their exceptions.
+        foreach (var (prefix, expected) in new[]
+                 {
+                     ("M:AravisSharp.Imaging.PixelConversion.ToGray8(", new[] { "ArgumentException", "NotSupportedException" }),
+                     ("M:AravisSharp.Imaging.PixelConversion.ToRgb24(", new[] { "ArgumentException", "NotSupportedException" }),
+                     ("M:AravisSharp.Imaging.PixelConversion.ToRgba32(", new[] { "ArgumentException", "NotSupportedException" }),
+                     ("M:AravisSharp.Imaging.ImageView.#ctor(", new[] { "ArgumentException", "ArgumentOutOfRangeException", "NotSupportedException" }),
+                 })
+        {
+            var member = summaries.Single(p => p.Key.StartsWith(prefix, StringComparison.Ordinal)).Value;
+            var crefs = member.Elements("exception").Select(e => (string)e.Attribute("cref")!).ToList();
+            foreach (var exception in expected)
+                Assert.True(crefs.Contains($"T:System.{exception}"), $"{prefix}) does not document {exception}");
+        }
+
+        // The view's lifetime, on the type itself.
+        var viewRemarks = summaries["T:AravisSharp.Imaging.ImageView"].Element("remarks")?.Value ?? "";
+        Assert.Contains("outlive", viewRemarks);
+        // The documented limits of the conversions.
+        var conversionRemarks = summaries["T:AravisSharp.Imaging.PixelConversion"].Element("remarks")?.Value ?? "";
+        Assert.Contains("past the whole image", conversionRemarks);
+        var gray = summaries.Single(p => p.Key.StartsWith("M:AravisSharp.Imaging.PixelConversion.ToGray8(", StringComparison.Ordinal)).Value;
+        Assert.Contains("saturate", gray.Value);
     }
 
     #endregion

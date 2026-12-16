@@ -193,6 +193,43 @@ public class ImageViewTests
         Assert.Throws<InvalidOperationException>(() => { _ = ImageView.FromPayload(new byte[16], width, height, xPadding, Mono8); });
     }
 
+    [Theory]
+    [InlineData(0, 2, 0, "width")]
+    [InlineData(-2, 2, 0, "width")]
+    [InlineData(2, 0, 0, "height")]
+    [InlineData(2, 2, -1, "padding")]
+    public void FromPayload_BadGeometry_NamesWhatIsWrong(int width, int height, int xPadding, string named)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => { _ = ImageView.FromPayload(new byte[64], width, height, xPadding, Mono8); });
+        Assert.Contains(named, ex.Message);
+        Assert.DoesNotContain("too few", ex.Message);
+    }
+
+    [Fact]
+    public void FromPayload_StrideAboveIntMaxValue_ThrowsExactlyInvalidOperation_NamingTheStride()
+    {
+        // A 1 x 1 image whose padding makes the stride 2^31: refused as such, not as an overflow.
+        var ex = Assert.Throws<InvalidOperationException>(() => { _ = ImageView.FromPayload(new byte[1], 1, 1, int.MaxValue, Mono8); });
+        Assert.Contains("stride", ex.Message);
+    }
+
+    [Fact]
+    public void Constructor_StrideOfIntMaxValue_IsAccepted()
+    {
+        var view = new ImageView(new byte[1], 1, 1, int.MaxValue, Mono8);
+        Assert.Equal(int.MaxValue, view.Stride);
+        Assert.Equal(1, view.Data.Length);
+    }
+
+    [Fact]
+    public void Constructor_Messages_NameWhatIsWrong()
+    {
+        var large = Assert.Throws<ArgumentException>(() => { _ = new ImageView(new byte[16], 1, 32769, 65536, Mono8); });
+        Assert.Contains("larger than", large.Message);
+        var shortData = Assert.Throws<ArgumentException>(() => { _ = new ImageView(new byte[17], 2, 3, 7, Mono16); });
+        Assert.Contains("too small", shortData.Message);
+    }
+
     #endregion
 
     #region Pixel format facts

@@ -312,6 +312,24 @@ public class PixelConversionTests
     }
 
     [Fact]
+    public void DestinationTooShortAndOverlapping_ReportsTheLengthFirst()
+    {
+        var shared = new byte[64];
+        var ex = Assert.Throws<ArgumentException>(() => PixelConversion.ToGray8(new ImageView(shared.AsSpan(0, 16), 4, 4, 4, Mono8), shared.AsSpan(4, 8)));
+        Assert.Contains("too small", ex.Message);
+    }
+
+    [Fact]
+    public void Conversions_DestinationOverlappingOnlyBytesPastTheWholeImage_IsAccepted()
+    {
+        // Only source.Data (the whole image) is checked, as the remarks say.
+        var shared = new byte[] { 1, 2, 3, 4, 0, 0, 0, 0 };
+        var view = new ImageView(shared.AsSpan(0, 8), 2, 2, 2, Mono8); // Data = bytes 0..3
+        Assert.Equal(4, PixelConversion.ToGray8(view, shared.AsSpan(4, 4)));
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 1, 2, 3, 4 }, shared);
+    }
+
+    [Fact]
     public void Conversions_LeaveTheDestinationTailUntouched()
     {
         var mono = new byte[] { 1, 2, 3, 4 };
