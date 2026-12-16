@@ -101,6 +101,12 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 - `Buffer.Dispose()` no longer swallows exceptions (#7).
 - `GenICamNode` members throw `ObjectDisposedException` once its camera or the node itself
   is disposed (#7).
+- `GenICamNode.IsAvailable`, `IsImplemented`, `IsLocked` and `GetValueAsString` throw
+  `AravisException`, with the domain and code of the native error, instead of dropping the
+  `GError` and returning `false`, `null` or a meaningless value (for a failed read of an
+  integer, float or boolean node, Aravis still formats a string); `GetValueAsString` on a
+  command feature now throws. No public member returns a `GenICamNode` in v0.8.36, so no
+  caller is affected (#20).
 
 ### Fixed
 - The declarations of `arv_camera_gv_get_packet_size` and `arv_camera_gv_auto_packet_size`
