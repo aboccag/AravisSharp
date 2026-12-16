@@ -38,3 +38,36 @@ declarations (`guint` → `uint`, `const void*` → `IntPtr`, `size_t*` → `out
 rounding, stride); BGR/BGRA swaps against the old `Bgr24`/`Bgra32` decode; `ImageHelper`'s
 public signatures and PNG/JPEG colour types; the view cannot escape the callback; no vacuous
 test (every Theory has data, no assertion in a catch).
+
+## Pass 2 (2026-12-16, delta `0c12ebd...c0559de`, fix round 1)
+
+`ecc:csharp-reviewer` on the delta, and the red team's pass 2 (see its report). Orchestrator's
+run on `2a5ecb3`: 656 passed, 19 skipped, 0 failed on net8.0 and net10.0.
+
+- R1, R2 (in `ReadImage`), R4 to R12: closed (`ReadImageBoundsTests`, `ReadImageRefusalTests`,
+  `ImageViewTests`, `ImagingSeamTests`, the RT-1 tests without their Skip).
+- R3: partly closed, the padding was tested on `ViewOfPart` only. Fixed in round 2.
+- N1, Medium: the exports read the pixel format before checking the payload type (same as red
+  team RT-3). Decided by alex in addendum B: the exports keep `NotSupportedException`, checked
+  before the pixel format. Fixed in round 2.
+- Low: `ForgedBuffer` and the RT tests duplicated the layout constants. Fixed in round 2.
+- Red team RT-2 (received size above the allocation, pre-existing): addendum B, residual risk,
+  follow-up #28.
+
+## Pass 3 (2026-12-16, delta `0f1da47...f404566`, fix round 2), and the devil's advocate
+
+`ecc:csharp-reviewer` on the delta: R3, N1 and the Low closed. Orchestrator's run on `f404566`:
+660 passed, 20 skipped (RT-2), 0 failed on net8.0 and net10.0.
+
+- Medium (reviewer and devil's advocate): the exports' docs promised `InvalidOperationException`
+  for a buffer with no part, the code threw `NotSupportedException` after a GLib critical.
+  Fixed in round 3 (`a6d45f7`): no part is a refusal reason, `NotSupportedException`, no
+  critical.
+- Low: no export test on an image payload whose part 0 is not 2D; the CHANGELOG called it
+  unchanged; the RT-3 class summary was stale. Fixed in round 3 (`dbdfdb6`, `2b3e413`).
+
+Devil's advocate (fresh agent, whole diff `8ed9306...HEAD`): favourable with conditions. Before
+the merge: the docs point above (fixed); CI green (alex: push the branch and open a PR); #25's
+text contradicted the alpha decision (comment on #25, 2026-12-16); publishing `docs/revues/`
+(alex: publish as is). Follow-ups: public pixel-format constants outside `Native`; a 32-bit
+and a BGR conversion for UI toolkits and OpenCvSharp; RT-2 in #28.
