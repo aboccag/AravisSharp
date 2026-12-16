@@ -11,14 +11,21 @@ namespace AravisSharp.Tests.RedTeam;
 /// <see cref="InvalidOperationException"/> "holds no image" that ReadImage gives and that the
 /// exports document for a buffer with no image part.
 /// </summary>
+/// <remarks>
+/// Aligned with the decision of spec addendum B (alex, 2026-12-16): the exports keep
+/// <see cref="NotSupportedException"/> for a buffer that holds no image (AC-6), but check the
+/// payload type before the pixel format, so no GLib critical is logged and the message names
+/// the payload type. <see cref="Buffer.ReadImage{TResult}"/> keeps
+/// <see cref="InvalidOperationException"/>.
+/// </remarks>
 public class ExportCheckOrderRedTeamTests
 {
     public static TheoryData<string> Exports => new() { "png", "jpeg", "pgm" };
 
-    [Theory(Skip = "RT-3: the exports check the pixel format before the payload type, so a non-image buffer gets NotSupportedException for format 0 after a GLib critical")]
+    [Theory]
     [MemberData(nameof(Exports))]
     // ForgedBuffer pins the 64-bit layout: a 32-bit process returns early.
-    public void Export_NonImagePayload_ThrowsInvalidOperation_AsReadImage(string export)
+    public void Export_NonImagePayload_ThrowsNotSupported_NamingThePayloadType_WithoutAGLibCritical(string export)
     {
         if (!NativeTestEnvironment.IsAravisAvailable || !Environment.Is64BitProcess)
             return;
@@ -34,12 +41,22 @@ public class ExportCheckOrderRedTeamTests
                 _ => () => ImageHelper.SaveToPgm(buffer, file),
             };
 
+            // libaravis logs its criticals in the default domain (built without G_LOG_DOMAIN).
+            using var log = new GObjectLogCapture(domain: null);
+
             var readImage = Record.Exception(() => buffer.ReadImage(_ => 0));
             Assert.IsType<InvalidOperationException>(readImage);
 
             var thrown = Record.Exception(save);
-            Assert.IsType<InvalidOperationException>(thrown);
+            Assert.IsType<NotSupportedException>(thrown);
+            Assert.Contains("Jpeg", thrown.Message);
             Assert.False(File.Exists(file));
+            // Neither the pixel format nor any other image getter was reached.
+            Assert.Empty(log.Criticals);
+
+            // The capture does see the critical of the getter the exports used to call first.
+            _ = buffer.PixelFormat;
+            Assert.NotEmpty(log.Criticals);
         }
         finally
         {
