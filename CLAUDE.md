@@ -75,8 +75,13 @@ AravisSharp/
 ├── Stream.cs         ← Video stream management (PushBuffer / PopBuffer)
 ├── Buffer.cs         ← Image buffer with zero-copy Span<byte> access
 ├── Device.cs         ← Low-level device; exposes NodeMap
+├── Imaging/          ← Image view and managed pixel conversions (no ImageSharp)
+│   ├── ImageView.cs        # ref struct view of one image (Buffer.ReadImage) + ImageViewReader
+│   ├── PixelConversion.cs  # ToGray8 / ToRgb24 / ToRgba32, the one Bayer demosaic kernel
+│   ├── PixelLayout.cs      # Gray8, Rgb24, Rgba32, Unsupported
+│   └── PixelFormatInfo.cs  # PFNC bits per pixel (internal)
 └── Utilities/
-    ├── ImageHelper.cs      # PNG/JPEG (via ImageSharp), raw, and PGM export
+    ├── ImageHelper.cs      # PNG/JPEG (via ImageSharp), raw, and PGM export, through ReadImage
     └── AcquisitionStats.cs # Real-time FPS and throughput monitoring
 ```
 

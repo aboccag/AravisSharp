@@ -309,3 +309,39 @@ today, and `ToRgb24` their R, G, B channels.
 5. Whole suite, net8.0 and net10.0.
 6. Reviews: OCR, `ecc:csharp-reviewer`, silent failure hunter, test analyst; red team.
 7. Devil's advocate, CI green, merge `--no-ff` with `Closes #24`.
+
+## Verification (2026-12-16, TDD implementer)
+
+Whole suite on the Fake camera, `dotnet test AravisSharp.Tests/`: net8.0 and net10.0 each
+627 passed, 19 skipped, 0 failed (baseline on `8ed9306`: 496 / 19 / 0). The P/Invoke header
+check, skipped in this worktree (submodule not initialised), was run with
+`ARAVIS_SOURCE_DIR` on the Aravis 0.8.36 source: 232 declarations checked, the two new ones
+included, no problem.
+
+| Criterion | Proven by |
+|---|---|
+| AC-1, K6 | `ReadImageTests`: a frame of the test camera; reader called once; `Dispose` inside the callback on the same thread and on another one (`Task.Run(...).Wait()`): release count 0 inside, payload unchanged, 1 after; a throwing reader propagates, released once; the buffer stays usable after a throwing reader. |
+| AC-2 | `ReadImageTests` (never filled buffer, disposed buffer, null reader, null before the lease; reader not called), `ImageViewTests.FromPayload_*` (short payload with today's message, bad geometry, negative padding, sizes above `int.MaxValue`, NotSupported before any size check). |
+| AC-3 | `ImageViewTests` geometry tests, with and without padding, last row's padding missing, `GetRow` out of range, `default(ImageView)`. |
+| AC-4, K11 | `PixelConversionTests`: expected bytes written out per format, with and without padding; Bayer: hand-worked 3x3 images per CFA order (checked against an independent script written from the definition, and against today's `ImageHelper.DemosaicBayer8`); RGBA8/BGRA8 through `ToRgb24` and `ToRgba32`. |
+| AC-5, K7 | `BayerDemosaicTests` unchanged and green; `ToRgb24_Bayer8_OnAPaddedView_EqualsThePackedDemosaic`. |
+| AC-6, K12, K13 | `MonoExportFakeCameraTests`, `BayerExportFakeCameraTests`, `ImageAcquisitionTests`, `CameraLifecycleTests.SaveToPgm_*` unchanged and green; `LeaseCoverageTests` green with no allow-list entry added; `ImagingSeamTests.ImageHelper_HasNoPixelCodeOfItsOwnLeft`. |
+| AC-7, K17 | `ImagingSeamTests.EveryPublicMemberOfTheSeam_HasADocumentedSummary` (reads `AravisSharp.xml`; shown to fail when two summaries are removed); CHANGELOG *Added* and *Fixed*; `CLAUDE.md` tree. |
+| AC-8, K3, K4, K8 | `ImageViewTests` constructor validation with int-boundary cases (wrap at 2^31 + 1); `PixelConversionTests` layout table, check order, short destination, overlap, tail untouched, byte counts. |
+| K9 | `ImagingSeamTests.SaveToPng_Rgba8AndBgra8_WriteRgbWithAlpha` (through the internal `ImageHelper.SaveToPng(ImageView, string)`, the path a held buffer takes). |
+| K10 | `ImageViewTests.ImageView_IsByRefLike_AndExposesNoPointer`. |
+
+Behaviour note: `SaveToPgm` now writes its header inside `ReadImage`, from the view, so that
+the sizes are read under the same hold as the rows (K12); when the buffer holds less than a
+whole image the file it leaves is empty rather than header-only.
+
+NON VÉRIFIÉ:
+- Row padding and multipart / chunk payloads on a real `Buffer` (K1): the fake camera never
+  pads and sends single-part images; padding is proven on managed views only, part 0 by
+  reading the Aravis source (`arvbuffer.c`).
+- The `n_parts == 0` refusal: no way to produce such a buffer from the binding.
+- Real hardware: no `ARAVIS_TEST_DEVICE_ID` set; the `ReadImageTests` comparison with
+  `CopyData` assumes part 0 starts the payload, true on the fake camera.
+- RGBA8 / BGRA8 from a camera: driven through a synthetic view (the fake camera has neither).
+- CI's system Aravis exporting `arv_buffer_get_image_data` (0.8.25+) and
+  `arv_buffer_get_n_parts` (0.8.23+): checked locally on 0.8.36 only.
