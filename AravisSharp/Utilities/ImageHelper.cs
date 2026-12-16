@@ -28,9 +28,12 @@ public static class ImageHelper
     /// <summary>
     /// Saves a buffer to a PGM file (for mono images)
     /// </summary>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, it has no part, its image lies outside its data, or it holds less than a whole image. No file is created.</exception>
+    /// <exception cref="NotSupportedException">The pixel format is not Mono8, or the buffer holds no image (its payload type is not an image one, or its part 0 is not a 2D image). No file is created.</exception>
     public static void SaveToPgm(AravisSharp.Buffer buffer, string filename)
     {
         EnsureSuccess(buffer);
+        EnsureImage(buffer, "PGM format");
 
         var pixelFormat = buffer.PixelFormat;
 
@@ -60,11 +63,12 @@ public static class ImageHelper
     /// BayerRG8, BayerGR8, BayerGB8 and BayerBG8, which are demosaiced bilinearly to RGB
     /// (see <see cref="DemosaicBayer8"/>; a diagnostics path with no performance budget).
     /// </summary>
-    /// <exception cref="InvalidOperationException">The buffer status is not success, it has no image part, or it holds less than a whole image.</exception>
-    /// <exception cref="NotSupportedException">Any other pixel format.</exception>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, it has no part, its image lies outside its data, or it holds less than a whole image.</exception>
+    /// <exception cref="NotSupportedException">Any other pixel format, or a buffer that holds no image (its payload type is not an image one, or its part 0 is not a 2D image); <see cref="AravisSharp.Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/> for the latter.</exception>
     public static void SaveToPng(AravisSharp.Buffer buffer, string filename)
     {
         EnsureSuccess(buffer);
+        EnsureImage(buffer, "PNG saving");
         var pixelFormat = buffer.PixelFormat;
         if (!IsImageSharpFormat(pixelFormat))
             throw new NotSupportedException($"PNG saving not supported for pixel format: {GetPixelFormatName(pixelFormat)} (0x{pixelFormat:X8})");
@@ -77,11 +81,12 @@ public static class ImageHelper
     /// formats BayerRG8, BayerGR8, BayerGB8 and BayerBG8, which are demosaiced bilinearly to
     /// RGB (see <see cref="DemosaicBayer8"/>; a diagnostics path with no performance budget).
     /// </summary>
-    /// <exception cref="InvalidOperationException">The buffer status is not success, it has no image part, or it holds less than a whole image.</exception>
-    /// <exception cref="NotSupportedException">Any other pixel format.</exception>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, it has no part, its image lies outside its data, or it holds less than a whole image.</exception>
+    /// <exception cref="NotSupportedException">Any other pixel format, or a buffer that holds no image (its payload type is not an image one, or its part 0 is not a 2D image); <see cref="AravisSharp.Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/> for the latter.</exception>
     public static void SaveToJpeg(AravisSharp.Buffer buffer, string filename, int quality = 90)
     {
         EnsureSuccess(buffer);
+        EnsureImage(buffer, "JPEG saving");
         var pixelFormat = buffer.PixelFormat;
         if (pixelFormat != ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8 &&
             pixelFormat != ArvPixelFormat.ARV_PIXEL_FORMAT_RGB_8_PACKED &&
@@ -97,6 +102,17 @@ public static class ImageHelper
         {
             throw new InvalidOperationException($"Cannot save buffer with status: {buffer.Status}");
         }
+    }
+
+    /// <summary>
+    /// Refuses, as an unsupported format (AC-6, spec addendum B), a buffer that holds no image:
+    /// a payload type that is not an image one, or a part 0 that is not a 2D image. Checked
+    /// before the pixel format, whose getter logs a GLib critical on such a buffer.
+    /// </summary>
+    private static void EnsureImage(AravisSharp.Buffer buffer, string export)
+    {
+        if (buffer.DescribeNonImage() is string reason)
+            throw new NotSupportedException($"{export} not supported for a buffer that holds no image: {reason}.");
     }
 
     private static bool IsImageSharpFormat(uint pixelFormat)
