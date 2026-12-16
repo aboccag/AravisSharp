@@ -365,7 +365,8 @@ public class Buffer : IDisposable
     /// <exception cref="ArgumentNullException"><paramref name="read"/> is null (checked first).</exception>
     /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
     /// <exception cref="InvalidOperationException">The buffer status is not <see cref="ArvBufferStatus.Success"/>; the buffer has no part;
-    /// or its width or height is not positive, its row padding is negative, or its data is shorter than the whole image or larger than <see cref="int.MaxValue"/> bytes.</exception>
+    /// its payload type is not an image one (Image, ExtendedChunkData, Multipart, GenDCContainer) or its part 0 is not a 2D image;
+    /// part 0 lies outside the data the buffer received; or its width or height is not positive, its row padding is negative, or its data, bounded by what was received, is shorter than the whole image or larger than <see cref="int.MaxValue"/> bytes.</exception>
     /// <exception cref="NotSupportedException">The pixel format does not have a whole number of bytes per pixel (0 bits, or a packed
     /// format such as Mono12Packed).</exception>
     public unsafe TResult ReadImage<TResult>(ImageViewReader<TResult> read)
@@ -385,23 +386,62 @@ public class Buffer : IDisposable
         if (AravisNative.arv_buffer_get_n_parts(lease.Handle) == 0)
             throw new InvalidOperationException("The buffer has no image part.");
 
+        // What arv_buffer_part_is_image accepts (arvbuffer.c:36), part 0 a 2D image only:
+        // otherwise the image getters answer 0 with a GLib critical.
+        var payloadType = AravisNative.arv_buffer_get_payload_type(lease.Handle);
+        if (payloadType is not (ArvBufferPayloadType.Image or ArvBufferPayloadType.ExtendedChunkData
+                                or ArvBufferPayloadType.Multipart or ArvBufferPayloadType.GenDCContainer))
+            throw new InvalidOperationException($"The buffer holds no image: its payload type is {payloadType}.");
+        int partDataType = AravisNative.arv_buffer_get_part_data_type(lease.Handle, 0);
+        if (partDataType != PartDataType2DImage)
+            throw new InvalidOperationException(
+                $"Part 0 of the buffer is not a 2D image: its data type is 0x{partDataType:X4} (ArvBufferPartDataType).");
+
         int width = AravisNative.arv_buffer_get_image_width(lease.Handle);
         int height = AravisNative.arv_buffer_get_image_height(lease.Handle);
         uint pixelFormat = AravisNative.arv_buffer_get_image_pixel_format(lease.Handle);
         AravisNative.arv_buffer_get_image_padding(lease.Handle, out int xPadding, out _);
         // Part 0, not arv_buffer_get_data: a multipart or chunk payload does not start with the image (K1).
-        IntPtr data = AravisNative.arv_buffer_get_image_data(lease.Handle, out UIntPtr nativeSize);
+        IntPtr part = AravisNative.arv_buffer_get_image_data(lease.Handle, out UIntPtr partSize);
+        // Aravis does not bound part 0 by the buffer (RT-1): the received data does.
+        IntPtr start = AravisNative.arv_buffer_get_data(lease.Handle, out UIntPtr receivedSize);
 
-        // A whole image never exceeds int.MaxValue bytes (FromPayload checks it): a larger part
-        // is read as its first int.MaxValue bytes.
-        int size = data == IntPtr.Zero ? 0 : (int)Math.Min(nativeSize.ToUInt64(), int.MaxValue);
-        var payload = size == 0 ? ReadOnlySpan<byte>.Empty : new ReadOnlySpan<byte>((void*)data, size);
-
-        return read(ImageView.FromPayload(payload, width, height, xPadding, pixelFormat));
+        return read(ViewOfPart(part, partSize.ToUInt64(), start, receivedSize.ToUInt64(), width, height, xPadding, pixelFormat));
     }
 
-    internal static ImageView ViewOfPart(IntPtr part, ulong partSize, IntPtr dataStart, ulong receivedSize,
-        int width, int height, int xPadding, uint pixelFormat) => throw new NotImplementedException();
+    /// <summary><c>ARV_BUFFER_PART_DATA_TYPE_2D_IMAGE</c> (arvbuffer.h:95).</summary>
+    private const int PartDataType2DImage = 0x0001;
+
+    /// <summary>
+    /// The view of part 0 that <see cref="ReadImage{TResult}"/> hands out, from what Aravis
+    /// reported: the part (<paramref name="part"/>, <paramref name="partSize"/> bytes) must
+    /// start inside the received data (<paramref name="dataStart"/>,
+    /// <paramref name="receivedSize"/> bytes), and only the bytes of the part that lie in it
+    /// are used: Aravis does not bound a part's size by the buffer (RT-1: a GigE multipart
+    /// leader declares it, arvgvstream.c:504-520; USB3 GenDC gives part 0 the size of the
+    /// whole transfer past a non-zero offset, arvuvstream.c:252, :328). Then
+    /// <see cref="ImageView.FromPayload"/>. Separate from the native reads so that it can be
+    /// tested on managed memory; the caller holds the buffer.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The part starts outside the received data, or what
+    /// FromPayload refuses.</exception>
+    /// <exception cref="NotSupportedException">The pixel format, as FromPayload.</exception>
+    internal static unsafe ImageView ViewOfPart(IntPtr part, ulong partSize, IntPtr dataStart, ulong receivedSize,
+        int width, int height, int xPadding, uint pixelFormat)
+    {
+        ulong first = (ulong)(nuint)dataStart;
+        ulong at = (ulong)(nuint)part;
+        if (part == IntPtr.Zero || dataStart == IntPtr.Zero || at < first || at - first > receivedSize)
+            throw new InvalidOperationException(
+                $"Part 0 of the buffer lies outside its data: offset {(long)(at - first)}, {receivedSize} bytes received.");
+
+        ulong available = receivedSize - (at - first);
+        // A whole image never exceeds int.MaxValue bytes (FromPayload checks it): a larger part
+        // is read as its first int.MaxValue bytes.
+        int length = (int)Math.Min(Math.Min(partSize, available), int.MaxValue);
+        var payload = length == 0 ? ReadOnlySpan<byte>.Empty : new ReadOnlySpan<byte>((void*)part, length);
+        return ImageView.FromPayload(payload, width, height, xPadding, pixelFormat);
+    }
 
     /// <summary>Reads the data of <see cref="ReadData{TResult}"/>, while the buffer is held.</summary>
     internal delegate TResult DataReader<TResult>(ReadOnlySpan<byte> data);

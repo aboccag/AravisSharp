@@ -546,6 +546,13 @@ public static class AravisNative
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
     public static extern IntPtr arv_buffer_get_image_data(IntPtr buffer, out UIntPtr size);
 
+    /// <summary>
+    /// The <c>ArvBufferPartDataType</c> of a part (since 0.8.23, arvbuffer.h:95-110), as its
+    /// <c>int</c> value: <c>0x0001</c> is <c>ARV_BUFFER_PART_DATA_TYPE_2D_IMAGE</c>.
+    /// </summary>
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int arv_buffer_get_part_data_type(IntPtr buffer, uint partId);
+
     // === Camera — convenience single-frame acquisition ===
 
     /// <summary>Acquire a single buffer with optional timeout (µs). Caller owns the returned ArvBuffer.</summary>
