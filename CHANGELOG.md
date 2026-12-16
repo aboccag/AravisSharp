@@ -36,6 +36,9 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 
 ### Changed
 - The Aravis bundled with the application is loaded before a system one.
+- `ImageHelper.SaveToPng`, `SaveToJpeg` and `SaveToPgm` refuse, with `NotSupportedException`,
+  a buffer whose payload type is an image one (Image, Multipart...) but whose part 0 is not
+  a 2D image (a JPEG part, for example); they used to export its bytes as pixels (#24).
 - `ImageHelper.SaveToPgm` creates its file only once the buffer's image has been checked: a
   refused buffer (short, not an image) leaves no file, where it used to leave an empty or
   header-only one (#24).
@@ -174,10 +177,10 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 - The exports read part 0 only up to the data the buffer received: Aravis does not bound a
   part's declared size by the buffer (GigE multipart leaders, USB3 GenDC), and a part that
   does not lie in the received data is refused. On a buffer whose payload is not an image
-  (JPEG, chunk data only...) or whose part 0 is not a 2D image, `SaveToPng`, `SaveToJpeg` and
-  `SaveToPgm` still throw `NotSupportedException`, now naming the payload type, and check it
-  before the pixel format, so no GLib critical is logged; `Buffer.ReadImage` throws
-  `InvalidOperationException` naming the type (#24).
+  (JPEG, chunk data only...), `SaveToPng`, `SaveToJpeg` and `SaveToPgm` throw
+  `NotSupportedException` as before, now naming the payload type, and check it before the
+  pixel format, so no GLib critical is logged; the same for a buffer with no part.
+  `Buffer.ReadImage` throws `InvalidOperationException` naming the reason (#24).
 - Known limit, not fixed (#28): the received size that bounds `ReadImage`, as it bounds
   `GetData` and `CopyData`, is not capped by Aravis at the buffer's allocation on GigE
   multipart, so a faulty device can make them read past the buffer.

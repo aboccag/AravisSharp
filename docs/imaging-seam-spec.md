@@ -391,6 +391,16 @@ Set aside (Low): a buffer with no part reaches the exports' pixel format getter 
 critical) before `ReadImage` refuses it; `Buffer(int)` allocates one part, and no stream was
 seen to deliver a successful buffer with none.
 
+### Fix round 3
+
+A buffer with no part is a refusal reason of `Buffer.DescribeNonImage`: the exports throw
+`NotSupportedException` naming it, with no GLib critical, and their docs say so; `ReadImage`
+keeps `InvalidOperationException`. Proven by `RedTeam.ExportCheckOrderRedTeamTests` rows
+`no-part` (forged with `ForgedBuffer(noPart: true)`, part count written to 0 after the layout
+checks; red before the fix) and rows `image-payload-jpeg-part` / `multipart-jpeg-part` (a
+guard: already refused since round 2, a change from `8ed9306`, in the CHANGELOG). Whole suite:
+net8.0 and net10.0 each 669 passed, 20 skipped, 0 failed.
+
 NON VÉRIFIÉ:
 - Row padding and multipart / chunk payloads on a real `Buffer` (K1): the fake camera never
   pads and sends single-part images; padding is proven on managed views only, part 0 by
@@ -399,9 +409,10 @@ NON VÉRIFIÉ:
 - Real hardware: no `ARAVIS_TEST_DEVICE_ID` set; the `ReadImageTests` comparison with
   `CopyData` assumes part 0 starts the payload, true on the fake camera.
 - RGBA8 / BGRA8 from a camera: driven through a synthetic view (the fake camera has neither).
-- CI's system Aravis exporting `arv_buffer_get_image_data` (0.8.25+),
-  `arv_buffer_get_n_parts` and `arv_buffer_get_part_data_type` (0.8.23+): checked locally
-  on 0.8.36 only.
+- The new entry points (`arv_buffer_get_image_data`, 0.8.25+; `arv_buffer_get_n_parts` and
+  `arv_buffer_get_part_data_type`, 0.8.23+) on CI: checked locally on 0.8.36; CI's test job
+  builds Aravis 0.8.36 from the submodule (`.github/workflows/build-and-publish.yml:210-221`),
+  and CI on the PR will confirm it.
 - RT-1 and the payload-type refusals on real GigE multipart or USB3 GenDC frames: shown on
   forged buffers and managed memory only. The forged layout is that of 0.8.36 on LP64.
 - K5 test: the release probe can only count a release after it happened, so a callback on a
