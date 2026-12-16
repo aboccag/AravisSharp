@@ -1,3 +1,4 @@
+using AravisSharp.Imaging;
 using AravisSharp.Native;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -27,12 +28,13 @@ public static class ImageHelper
     /// <summary>
     /// Saves a buffer to a PGM file (for mono images)
     /// </summary>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, its image lies outside its data, or it holds less than a whole image. No file is created.</exception>
+    /// <exception cref="NotSupportedException">The pixel format is not Mono8, or the buffer holds no image (it has no part, its payload type is not an image one, or its part 0 is not a 2D image). No file is created.</exception>
     public static void SaveToPgm(AravisSharp.Buffer buffer, string filename)
     {
         EnsureSuccess(buffer);
+        EnsureImage(buffer, "PGM format");
 
-        var width = buffer.Width;
-        var height = buffer.Height;
         var pixelFormat = buffer.PixelFormat;
 
         // Only support mono 8-bit for PGM
@@ -41,15 +43,16 @@ public static class ImageHelper
             throw new NotSupportedException($"PGM format only supports MONO_8. Current format: 0x{pixelFormat:X8}");
         }
 
-        var (xPadding, _) = buffer.GetImagePadding();
-
-        // PGM allows exactly one whitespace byte after maxval, so write "\n", never "\r\n".
-        using var file = File.Create(filename);
-        file.Write(System.Text.Encoding.ASCII.GetBytes($"P5\n{width} {height}\n255\n"));
-        // The buffer is held while its memory is written out.
-        buffer.ReadData(data =>
+        // The buffer is held while its memory is written out; the header's sizes come from the
+        // same view as the rows, read under the same hold. The file is created once the view
+        // has been checked, so a refused buffer leaves no file.
+        buffer.ReadImage(view =>
         {
-            file.Write(GetPackedPixels(data, width, height, xPadding, 1));
+            using var file = File.Create(filename);
+            // PGM allows exactly one whitespace byte after maxval, so write "\n", never "\r\n".
+            file.Write(System.Text.Encoding.ASCII.GetBytes($"P5\n{view.Width} {view.Height}\n255\n"));
+            for (int y = 0; y < view.Height; y++)
+                file.Write(view.GetRow(y));
             return 0;
         });
     }
@@ -60,17 +63,17 @@ public static class ImageHelper
     /// BayerRG8, BayerGR8, BayerGB8 and BayerBG8, which are demosaiced bilinearly to RGB
     /// (see <see cref="DemosaicBayer8"/>; a diagnostics path with no performance budget).
     /// </summary>
-    /// <exception cref="InvalidOperationException">The buffer status is not success, or it holds less than a whole image.</exception>
-    /// <exception cref="NotSupportedException">Any other pixel format.</exception>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, its image lies outside its data, or it holds less than a whole image.</exception>
+    /// <exception cref="NotSupportedException">Any other pixel format, or a buffer that holds no image (it has no part, its payload type is not an image one, or its part 0 is not a 2D image); <see cref="AravisSharp.Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/> for the latter.</exception>
     public static void SaveToPng(AravisSharp.Buffer buffer, string filename)
     {
         EnsureSuccess(buffer);
+        EnsureImage(buffer, "PNG saving");
         var pixelFormat = buffer.PixelFormat;
         if (!IsImageSharpFormat(pixelFormat))
             throw new NotSupportedException($"PNG saving not supported for pixel format: {GetPixelFormatName(pixelFormat)} (0x{pixelFormat:X8})");
 
-        using var image = LoadImage(buffer);
-        image.SaveAsPng(filename);
+        Encode(buffer.ReadImage(Pack), filename, jpegQuality: null);
     }
 
     /// <summary>
@@ -78,19 +81,19 @@ public static class ImageHelper
     /// formats BayerRG8, BayerGR8, BayerGB8 and BayerBG8, which are demosaiced bilinearly to
     /// RGB (see <see cref="DemosaicBayer8"/>; a diagnostics path with no performance budget).
     /// </summary>
-    /// <exception cref="InvalidOperationException">The buffer status is not success, or it holds less than a whole image.</exception>
-    /// <exception cref="NotSupportedException">Any other pixel format.</exception>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, its image lies outside its data, or it holds less than a whole image.</exception>
+    /// <exception cref="NotSupportedException">Any other pixel format, or a buffer that holds no image (it has no part, its payload type is not an image one, or its part 0 is not a 2D image); <see cref="AravisSharp.Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/> for the latter.</exception>
     public static void SaveToJpeg(AravisSharp.Buffer buffer, string filename, int quality = 90)
     {
         EnsureSuccess(buffer);
+        EnsureImage(buffer, "JPEG saving");
         var pixelFormat = buffer.PixelFormat;
         if (pixelFormat != ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8 &&
             pixelFormat != ArvPixelFormat.ARV_PIXEL_FORMAT_RGB_8_PACKED &&
             !IsBayerFormat(pixelFormat))
             throw new NotSupportedException($"JPEG saving not supported for pixel format: {GetPixelFormatName(pixelFormat)}");
 
-        using var image = LoadImage(buffer);
-        image.SaveAsJpeg(filename, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = quality });
+        Encode(buffer.ReadImage(Pack), filename, quality);
     }
 
     private static void EnsureSuccess(AravisSharp.Buffer buffer)
@@ -101,108 +104,74 @@ public static class ImageHelper
         }
     }
 
+    /// <summary>
+    /// Refuses, as an unsupported format (AC-6, spec addendum B), a buffer that holds no image:
+    /// a payload type that is not an image one, or a part 0 that is not a 2D image. Checked
+    /// before the pixel format, whose getter logs a GLib critical on such a buffer.
+    /// </summary>
+    private static void EnsureImage(AravisSharp.Buffer buffer, string export)
+    {
+        if (buffer.DescribeNonImage() is string reason)
+            throw new NotSupportedException($"{export} not supported for a buffer that holds no image: {reason}.");
+    }
+
     private static bool IsImageSharpFormat(uint pixelFormat)
     {
         return IsMonoFormat(pixelFormat) || IsColorFormat(pixelFormat) || IsBayerFormat(pixelFormat);
     }
 
     /// <summary>
-    /// Copies the buffer into an ImageSharp image. The pixels are copied, so the image
-    /// does not depend on the buffer once this returns.
+    /// The PNG of <see cref="SaveToPng(AravisSharp.Buffer, string)"/>, from a view: the path the
+    /// buffer's pixels take once they are held, for formats the fake camera cannot produce.
     /// </summary>
-    private static Image LoadImage(AravisSharp.Buffer buffer)
+    internal static void SaveToPng(ImageView view, string filename) => Encode(Pack(view), filename, jpegQuality: null);
+
+    /// <summary>Packed 8-bit pixels in a display layout, copied out of a buffer.</summary>
+    private readonly record struct PackedImage(byte[] Pixels, int Width, int Height, PixelLayout Layout);
+
+    /// <summary>
+    /// Copies the view's pixels, converted to their display layout: grey for Mono8 to Mono16
+    /// (scaled to 8 bits), RGB for RGB8, BGR8 and the 8-bit Bayer formats, RGBA for RGBA8 and
+    /// BGRA8. Nothing refers to the buffer once it returns.
+    /// </summary>
+    private static PackedImage Pack(ImageView view)
     {
-        var width = buffer.Width;
-        var height = buffer.Height;
-        var pixelFormat = buffer.PixelFormat;
-        var (xPadding, _) = buffer.GetImagePadding();
-        int bytesPerPixel = GetBytesPerPixel(pixelFormat);
+        var layout = PixelConversion.GetDisplayLayout(view.PixelFormat);
+        int channels = layout switch
+        {
+            PixelLayout.Gray8 => 1,
+            PixelLayout.Rgb24 => 3,
+            PixelLayout.Rgba32 => 4,
+            _ => throw new NotSupportedException($"Unsupported pixel format: {GetPixelFormatName(view.PixelFormat)} (0x{view.PixelFormat:X8})"),
+        };
 
-        // The buffer is held while its memory is read; the image is a copy.
-        return buffer.ReadData(data =>
-            DecodeImage(GetPackedPixels(data, width, height, xPadding, bytesPerPixel), width, height, pixelFormat));
-    }
-
-    private static Image DecodeImage(ReadOnlySpan<byte> data, int width, int height, uint pixelFormat)
-    {
-        Image image;
-        if (pixelFormat == ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8)
+        var pixels = new byte[checked((long)view.Width * view.Height * channels)];
+        _ = layout switch
         {
-            image = Image.LoadPixelData<L8>(data, width, height);
-        }
-        else if (pixelFormat == ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_10 ||
-                 pixelFormat == ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_12 ||
-                 pixelFormat == ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_14 ||
-                 pixelFormat == ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_16)
-        {
-            // 10/12/14/16-bit: stored as little-endian uint16, normalize to 8-bit
-            int bitsPerPixel = pixelFormat switch
-            {
-                ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_10 => 10,
-                ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_12 => 12,
-                ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_14 => 14,
-                _ => 16,
-            };
-            int maxVal = (1 << bitsPerPixel) - 1;
-            var pixels = new L8[width * height];
-            for (int i = 0; i < pixels.Length; i++)
-            {
-                ushort raw = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(i * 2));
-                pixels[i] = new L8((byte)(Math.Min((int)raw, maxVal) * 255 / maxVal));
-            }
-            image = Image.LoadPixelData<L8>(pixels, width, height);
-        }
-        else if (pixelFormat == ArvPixelFormat.ARV_PIXEL_FORMAT_RGB_8_PACKED)
-        {
-            image = Image.LoadPixelData<Rgb24>(data, width, height);
-        }
-        else if (pixelFormat == ArvPixelFormat.ARV_PIXEL_FORMAT_RGBA_8_PACKED)
-        {
-            image = Image.LoadPixelData<Rgba32>(data, width, height);
-        }
-        else if (pixelFormat == ArvPixelFormat.ARV_PIXEL_FORMAT_BGR_8_PACKED)
-        {
-            image = Image.LoadPixelData<Bgr24>(data, width, height);
-        }
-        else if (pixelFormat == ArvPixelFormat.ARV_PIXEL_FORMAT_BGRA_8_PACKED)
-        {
-            image = Image.LoadPixelData<Bgra32>(data, width, height);
-        }
-        else if (IsBayerFormat(pixelFormat))
-        {
-            image = Image.LoadPixelData<Rgb24>(DemosaicBayer8(data, width, height, pixelFormat), width, height);
-        }
-        else
-        {
-            throw new NotSupportedException($"Unsupported pixel format: {GetPixelFormatName(pixelFormat)} (0x{pixelFormat:X8})");
-        }
-
-        return image;
+            PixelLayout.Gray8 => PixelConversion.ToGray8(view, pixels),
+            PixelLayout.Rgb24 => PixelConversion.ToRgb24(view, pixels),
+            _ => PixelConversion.ToRgba32(view, pixels),
+        };
+        return new PackedImage(pixels, view.Width, view.Height, layout);
     }
 
     /// <summary>
-    /// Returns the image pixels without row padding, after checking the buffer data holds a
-    /// whole image. The result may be a slice of <paramref name="data"/>.
+    /// Writes packed pixels as a PNG, or as a JPEG when <paramref name="jpegQuality"/> is given.
+    /// The only place that calls ImageSharp.
     /// </summary>
-    private static ReadOnlySpan<byte> GetPackedPixels(ReadOnlySpan<byte> data, int width, int height, int xPadding, int bytesPerPixel)
+    private static void Encode(PackedImage packed, string filename, int? jpegQuality)
     {
-        long rowBytes = (long)width * bytesPerPixel;
-        long stride = rowBytes + xPadding;
-        if (width <= 0 || height <= 0 || data.Length < stride * (height - 1) + rowBytes)
+        using Image image = packed.Layout switch
         {
-            throw new InvalidOperationException(
-                $"Buffer holds {data.Length} bytes, too few for a {width}x{height} image with {xPadding} bytes of row padding.");
-        }
+            PixelLayout.Gray8 => Image.LoadPixelData<L8>(packed.Pixels, packed.Width, packed.Height),
+            PixelLayout.Rgb24 => Image.LoadPixelData<Rgb24>(packed.Pixels, packed.Width, packed.Height),
+            _ => Image.LoadPixelData<Rgba32>(packed.Pixels, packed.Width, packed.Height),
+        };
 
-        if (xPadding == 0)
-            return data.Slice(0, (int)(rowBytes * height));
-
-        var packed = new byte[rowBytes * height];
-        for (int y = 0; y < height; y++)
-        {
-            data.Slice((int)(y * stride), (int)rowBytes).CopyTo(packed.AsSpan((int)(y * rowBytes)));
-        }
-        return packed;
+        if (jpegQuality is int quality)
+            image.SaveAsJpeg(filename, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = quality });
+        else
+            image.SaveAsPng(filename);
     }
 
     /// <summary>
@@ -229,14 +198,8 @@ public static class ImageHelper
     public static byte[] DemosaicBayer8(ReadOnlySpan<byte> data, int width, int height, uint pixelFormat)
     {
         // Position of the red pixel inside the 2x2 Bayer cell
-        (int redX, int redY) = pixelFormat switch
-        {
-            ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_RG_8 => (0, 0),
-            ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_GR_8 => (1, 0),
-            ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_GB_8 => (0, 1),
-            ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_BG_8 => (1, 1),
-            _ => throw new NotSupportedException($"Not an 8-bit Bayer format: {GetPixelFormatName(pixelFormat)}")
-        };
+        if (!PixelConversion.TryGetBayerRed(pixelFormat, out int redX, out int redY))
+            throw new NotSupportedException($"Not an 8-bit Bayer format: {GetPixelFormatName(pixelFormat)}");
 
         if (width <= 0)
             throw new ArgumentOutOfRangeException(nameof(width), width, "Image width must be positive.");
@@ -251,47 +214,9 @@ public static class ImageHelper
         // pixelCount <= data.Length <= int.MaxValue, so every pixel index below fits in int,
         // and so does every RGB index once the array is allocated.
         var rgb = new byte[checked(pixelCount * 3)];
-        Span<int> sum = stackalloc int[3];
-        Span<int> count = stackalloc int[3];
-
-        for (int y = 0; y < height; y++)
-        {
-            for (int x = 0; x < width; x++)
-            {
-                sum.Clear();
-                count.Clear();
-
-                for (int ny = Math.Max(y - 1, 0); ny <= Math.Min(y + 1, height - 1); ny++)
-                {
-                    for (int nx = Math.Max(x - 1, 0); nx <= Math.Min(x + 1, width - 1); nx++)
-                    {
-                        int channel = BayerChannel(nx, ny, redX, redY);
-                        sum[channel] += data[ny * width + nx];
-                        count[channel]++;
-                    }
-                }
-
-                int ownChannel = BayerChannel(x, y, redX, redY);
-                int pixel = y * width + x;
-                int o = pixel * 3;
-                for (int c = 0; c < 3; c++)
-                {
-                    rgb[o + c] = c == ownChannel
-                        ? data[pixel]
-                        : count[c] == 0 ? (byte)0 : (byte)((sum[c] + count[c] / 2) / count[c]);
-                }
-            }
-        }
-
+        // The one demosaic kernel, shared with PixelConversion.ToRgb24: packed rows, stride = width.
+        PixelConversion.DemosaicCore(data, width, height, width, redX, redY, rgb);
         return rgb;
-    }
-
-    /// <summary>0 = red, 1 = green, 2 = blue: the colour the Bayer pixel at (x, y) measures.</summary>
-    private static int BayerChannel(int x, int y, int redX, int redY)
-    {
-        bool redRow = (y & 1) == redY;
-        bool redColumn = (x & 1) == redX;
-        return redRow == redColumn ? (redRow ? 0 : 2) : 1;
     }
 
     /// <summary>

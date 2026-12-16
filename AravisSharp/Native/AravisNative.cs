@@ -534,6 +534,25 @@ public static class AravisNative
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
     public static extern ulong arv_buffer_get_system_timestamp(IntPtr buffer);
 
+    /// <summary>Number of parts of the buffer (since 0.8.23); 0 when it has none (arvbuffer.c, <c>arv_buffer_set_n_parts</c>).</summary>
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern uint arv_buffer_get_n_parts(IntPtr buffer);
+
+    /// <summary>
+    /// Pointer to the data of part 0 and its size (since 0.8.25): the image that the
+    /// <c>arv_buffer_get_image_*</c> getters describe, not the start of the whole payload.
+    /// The buffer must have at least one part (<see cref="arv_buffer_get_n_parts"/>).
+    /// </summary>
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr arv_buffer_get_image_data(IntPtr buffer, out UIntPtr size);
+
+    /// <summary>
+    /// The <c>ArvBufferPartDataType</c> of a part (since 0.8.23, arvbuffer.h:95-110), as its
+    /// <c>int</c> value: <c>0x0001</c> is <c>ARV_BUFFER_PART_DATA_TYPE_2D_IMAGE</c>.
+    /// </summary>
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int arv_buffer_get_part_data_type(IntPtr buffer, uint partId);
+
     // === Camera — convenience single-frame acquisition ===
 
     /// <summary>Acquire a single buffer with optional timeout (µs). Caller owns the returned ArvBuffer.</summary>
