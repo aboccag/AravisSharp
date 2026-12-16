@@ -103,3 +103,78 @@ and use `min(partSize, start + received - partPtr)` as the payload length; other
 NON VÉRIFIÉ: RT-1 on real hardware (no GigE multipart or USB3 GenDC camera; shown by reading
 the Aravis source and by forging a buffer); 32-bit processes (the forged layout is LP64, the
 tests are `SixtyFourBitFact`); macOS and Windows.
+
+## Pass 2: the fix round (`0c12ebd...2a5ecb3`)
+
+Run in a copy of the worktree (no `bin/`, `obj/`, `aravis/`), net8.0 and net10.0, system
+Aravis 0.8.36. No camera opened, `ARAVIS_TEST_DEVICE_ID` not set. Whole suite in the copy with
+the tests below skipped: 656 passed, 21 skipped, 0 failed on each TFM.
+
+### RT-1: closed as specified
+
+Both `ReadImagePartBoundsRedTeamTests` pass, unskipped and unchanged. `Buffer.ViewOfPart` at
+the edges, by reading and by the round's `ReadImageBoundsTests`: part equal to the data start
+(accepted), equal to start + received (accepted, empty payload, then `FromPayload`'s "too few"
+message), before the start or wrapped below it (`at < first`, refused), null part or null data
+(refused), received size 0 (empty payload, refused by `FromPayload`), part or received size
+above `int.MaxValue` (`Math.Min` in `ulong`, then capped; `FromPayload` refuses a whole image
+above `int.MaxValue`). 32-bit: all arithmetic is `ulong` from `nuint`, no truncation
+(NON VÉRIFIÉ by a run: no 32-bit runtime). ExtendedChunkData: GigE gives part 0 the whole
+received size, chunks included (`arvgvstream.c:813-816`); the view slices to the whole image
+(`ImageView` ctor, `_data.Slice(0, wholeImage)`), so chunk bytes never reach `Data`. The
+payload-type list equals `arv_buffer_part_is_image` (`arvbuffer.c:36-55`); only 2D_IMAGE parts
+are accepted, a documented decision (spec, after the verification table), so 3D and
+confidence-map parts that worked before #24's round are now refused.
+
+But the bound is only as good as `received_size`, see RT-2.
+
+### RT-2, Medium: the received size is not bounded by the allocation either
+
+`ViewOfPart` trusts `arv_buffer_get_data`'s size as readable memory. On the GigE multipart
+path Aravis does not bound it: `_process_multipart_block` (`arvgvstream.c:589-624`) drops a
+block only when it ends past the allocation, and otherwise adds its size to `received_size`
+whatever its offset, so blocks sent at one offset under distinct packet ids are all counted
+(duplicates of one packet id are ignored, :929-937). The number of packets the frame waits for
+comes from the part sizes the leader declares (:285-298), and the frame closes as a success
+once they all arrived (:808-811). A malformed or hostile device can therefore complete a frame
+whose received size and part 0 size both exceed the allocation; `ReadImage` then hands out a
+view past the buffer's memory, as in RT-1. Not a regression of #24: `GetData`, `CopyData`,
+`ReadData` and `SaveRaw` read the same size (in the test below `GetData().Size` is 64 for a
+16-byte buffer).
+
+Proof: `RedTeam.ReadImageReceivedSizeRedTeamTests.ReadImage_ReceivedSizeLargerThanTheAllocation_DoesNotHandOutMemoryPastIt`
+(16-byte buffer forged as multipart, part 0 8x8 Mono8 of 64 bytes, received size 64). Without
+the Skip: fails, "the view extends 48 bytes past the buffer's allocation". Skipped in the
+commit.
+
+Suggestion: bound by the allocation as well. Aravis has no public getter for
+`allocated_size`, and popped buffers are rewrapped from the handle (`Buffer.cs:64`), so the
+binding would have to record the size it allocated (`Buffer(int)`, `Camera.cs:1848`) per
+native handle, or refuse a received size above the payload size it configured. At least
+document it as a residual risk; an upstream report to Aravis is a decision-maker gate.
+NON VÉRIFIÉ on a real GigE multipart device (shown by reading the source and forging).
+
+### RT-3, Low: the exports check the pixel format before the payload type
+
+`SaveToPng`, `SaveToJpeg` and `SaveToPgm` read `buffer.PixelFormat` before `ReadImage`. On a
+buffer that holds no image, `arv_buffer_get_image_pixel_format` answers 0 with a GLib critical
+(which aborts the process under `G_DEBUG=fatal-criticals`), and the export throws
+`NotSupportedException` for pixel format 0x00000000, where `ReadImage` throws
+`InvalidOperationException` "holds no image" and the exports' docs promise
+`InvalidOperationException` for a buffer with no image part. No file is written.
+
+Proof: `RedTeam.ExportCheckOrderRedTeamTests.Export_NonImagePayload_ThrowsInvalidOperation_AsReadImage`
+(png, jpeg, pgm; forged JPEG payload). Without the Skip: all three fail, actual
+`NotSupportedException`. Skipped in the commit.
+
+Suggestion: check the payload type (or let `ReadImage` run) before reading the pixel format,
+e.g. read the format from the view inside the callback.
+
+### Other observations, no test
+
+- `ViewOfPart`'s message on a null part or null data prints `at - first` as an offset, i.e. a
+  raw address or its negation: misleading, harmless.
+- `SaveToPgm` now creates the file inside the callback: every refusal comes before it, so a
+  refused buffer leaves no file (and an existing file is no longer truncated). An I/O error
+  midway (disk full) still leaves a partial file, as before #24, and the buffer stays held for
+  the whole disk write, delaying a concurrent `Dispose`. NON VÉRIFIÉ by a run.
