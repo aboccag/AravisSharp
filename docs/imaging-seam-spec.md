@@ -268,6 +268,34 @@ New questions:
    `ToRgb24` also accepts the `Rgba32` layout and drops alpha. The seam then covers every
    pixel `SaveToPng` writes, and #25 keeps `SaveToPng`'s RGBA output through the public seam.
 
+## Addendum A: gate 1 decision (2026-12-16, alex)
+
+Level complet. Questions 1 and 8: (b), `PixelLayout.Rgba32` and `ToRgba32` are added;
+`GetDisplayLayout` returns `Rgba32` for RGBA8 and BGRA8, and `ToRgb24` accepts the `Rgba32`
+layout too (alpha dropped). Question 2: (a), public validating constructor. Question 3: (a),
+sub-byte formats throw `NotSupportedException`, `RowLength` added. Question 4: (a), strict.
+Question 6: (a), no public `PixelConversion.DemosaicBayer8`: one internal stride-aware kernel,
+called by `ToRgb24` and by `ImageHelper.DemosaicBayer8`, whose signature, checks, exception
+order and output do not change. Question 7: (a), the conversions return the number of bytes
+written. K1-K18 as resolved above. These answers supersede the public surface, the Behaviour
+section, AC-4 and AC-5 where they differ:
+
+```csharp
+public enum PixelLayout { Unsupported, Gray8, Rgb24, Rgba32 }
+
+public static class PixelConversion
+{
+    public static PixelLayout GetDisplayLayout(uint pixelFormat);
+    public static int ToGray8(ImageView source, Span<byte> destination);   // Gray8 layout
+    public static int ToRgb24(ImageView source, Span<byte> destination);   // Rgb24 and Rgba32 layouts
+    public static int ToRgba32(ImageView source, Span<byte> destination);  // Rgba32 layout
+}
+// ImageView gains: public int RowLength { get; }
+```
+
+AC-4 for RGBA8 and BGRA8: `ToRgba32` equals, byte for byte, the RGBA pixels `SaveToPng` writes
+today, and `ToRgb24` their R, G, B channels.
+
 ## Plan (to be refined by the blueprint)
 
 1. Red: `ImageViewTests` (constructor, stride, rows, data), `PixelConversionTests`
