@@ -28,8 +28,8 @@ public static class ImageHelper
     /// <summary>
     /// Saves a buffer to a PGM file (for mono images)
     /// </summary>
-    /// <exception cref="InvalidOperationException">The buffer status is not success, it has no part, its image lies outside its data, or it holds less than a whole image. No file is created.</exception>
-    /// <exception cref="NotSupportedException">The pixel format is not Mono8, or the buffer holds no image (its payload type is not an image one, or its part 0 is not a 2D image). No file is created.</exception>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, its image lies outside its data, or it holds less than a whole image. No file is created.</exception>
+    /// <exception cref="NotSupportedException">The pixel format is not Mono8, or the buffer holds no image (it has no part, its payload type is not an image one, or its part 0 is not a 2D image). No file is created.</exception>
     public static void SaveToPgm(AravisSharp.Buffer buffer, string filename)
     {
         EnsureSuccess(buffer);
@@ -63,8 +63,8 @@ public static class ImageHelper
     /// BayerRG8, BayerGR8, BayerGB8 and BayerBG8, which are demosaiced bilinearly to RGB
     /// (see <see cref="DemosaicBayer8"/>; a diagnostics path with no performance budget).
     /// </summary>
-    /// <exception cref="InvalidOperationException">The buffer status is not success, it has no part, its image lies outside its data, or it holds less than a whole image.</exception>
-    /// <exception cref="NotSupportedException">Any other pixel format, or a buffer that holds no image (its payload type is not an image one, or its part 0 is not a 2D image); <see cref="AravisSharp.Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/> for the latter.</exception>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, its image lies outside its data, or it holds less than a whole image.</exception>
+    /// <exception cref="NotSupportedException">Any other pixel format, or a buffer that holds no image (it has no part, its payload type is not an image one, or its part 0 is not a 2D image); <see cref="AravisSharp.Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/> for the latter.</exception>
     public static void SaveToPng(AravisSharp.Buffer buffer, string filename)
     {
         EnsureSuccess(buffer);
@@ -81,8 +81,8 @@ public static class ImageHelper
     /// formats BayerRG8, BayerGR8, BayerGB8 and BayerBG8, which are demosaiced bilinearly to
     /// RGB (see <see cref="DemosaicBayer8"/>; a diagnostics path with no performance budget).
     /// </summary>
-    /// <exception cref="InvalidOperationException">The buffer status is not success, it has no part, its image lies outside its data, or it holds less than a whole image.</exception>
-    /// <exception cref="NotSupportedException">Any other pixel format, or a buffer that holds no image (its payload type is not an image one, or its part 0 is not a 2D image); <see cref="AravisSharp.Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/> for the latter.</exception>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, its image lies outside its data, or it holds less than a whole image.</exception>
+    /// <exception cref="NotSupportedException">Any other pixel format, or a buffer that holds no image (it has no part, its payload type is not an image one, or its part 0 is not a 2D image); <see cref="AravisSharp.Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/> for the latter.</exception>
     public static void SaveToJpeg(AravisSharp.Buffer buffer, string filename, int quality = 90)
     {
         EnsureSuccess(buffer);

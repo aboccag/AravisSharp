@@ -438,15 +438,15 @@ public class Buffer : IDisposable
 
     /// <summary>
     /// For the exports of <c>ImageHelper</c>, before they read the pixel format: why the buffer
-    /// holds no image (see <see cref="NonImageReason"/>), or null. A buffer with no part is
-    /// left to <see cref="ReadImage{TResult}"/>, which refuses it.
+    /// holds no image, or null: it has no part, or <see cref="NonImageReason"/> refuses it.
+    /// No part getter is called on a buffer with no part (each logs a GLib critical there).
     /// </summary>
     /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
     internal string? DescribeNonImage()
     {
         using var lease = AcquireHandle();
         if (AravisNative.arv_buffer_get_n_parts(lease.Handle) == 0)
-            return null;
+            return "it has no part";
         var payloadType = AravisNative.arv_buffer_get_payload_type(lease.Handle);
         return NonImageReason(payloadType, AravisNative.arv_buffer_get_part_data_type(lease.Handle, 0));
     }
