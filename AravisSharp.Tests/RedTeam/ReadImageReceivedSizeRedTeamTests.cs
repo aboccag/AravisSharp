@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-using AravisSharp.Native;
 using AravisBuffer = AravisSharp.Buffer;
 
 namespace AravisSharp.Tests.RedTeam;
@@ -22,25 +20,20 @@ namespace AravisSharp.Tests.RedTeam;
 /// </remarks>
 public class ReadImageReceivedSizeRedTeamTests
 {
-    private const int PrivOffset = 24;
-    private const int AllocatedSize = 0, Data = 16, ReceivedSize = 48;
-    private const int Multipart = 0x000a;    // ARV_BUFFER_PAYLOAD_TYPE_MULTIPART
     private const int Allocated = 16;
 
-    [SixtyFourBitFact(Skip = "RT-2: ReadImage bounds part 0 by the received size, which Aravis does not bound by the allocation (GigE multipart blocks at one offset are all counted, arvgvstream.c:589-624)")]
+    [SixtyFourBitFact(Skip = "RT-2, residual risk tracked by aboccag/AravisSharp#28 (spec addendum B): ReadImage bounds part 0 by the received size, which Aravis does not bound by the allocation (GigE multipart blocks at one offset are all counted, arvgvstream.c:589-624)")]
     public unsafe void ReadImage_ReceivedSizeLargerThanTheAllocation_DoesNotHandOutMemoryPastIt()
     {
         if (!NativeTestEnvironment.IsAravisAvailable)
             return;
         // A multipart leader declaring an 8x8 part 0 (64 bytes) in a 16-byte buffer, and 64
         // bytes counted as received: blocks sent again and again at offset 0.
-        using var buffer = ForgedBuffer.Create(Allocated, width: 8, height: 8, payloadType: Multipart, partSize: 64);
-        IntPtr priv = Marshal.ReadIntPtr(buffer.Handle, PrivOffset);
-        Assert.Equal(Allocated, Marshal.ReadInt64(priv, AllocatedSize));
-        Assert.Equal(Allocated, Marshal.ReadInt64(priv, ReceivedSize));
-        Marshal.WriteInt64(priv, ReceivedSize, 64);
-        IntPtr data = Marshal.ReadIntPtr(priv, Data);
-        Assert.Equal(64, buffer.GetData().Size);
+        // ForgedBuffer checks the allocated size (16) before writing, and the received size after.
+        using var buffer = ForgedBuffer.Create(Allocated, width: 8, height: 8, payloadType: ForgedBuffer.Multipart,
+            partSize: 64, receivedSize: 64);
+        var (data, received) = buffer.GetData();
+        Assert.Equal(64, received);
 
         long pastTheAllocation = 0;
         var thrown = Record.Exception(() => pastTheAllocation = buffer.ReadImage(view =>

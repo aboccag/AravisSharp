@@ -60,6 +60,25 @@ public class ReadImageRefusalTests
         }
     }
 
+    [SixtyFourBitFact]
+    public void ReadImage_RowPaddingOfTheBuffer_IsTheViewsStrideMinusItsRowLength()
+    {
+        if (!NativeTestEnvironment.IsAravisAvailable)
+            return;
+        // 4 x 3 Mono8 with 2 bytes of padding per row: stride 6, rows at 0, 6, 12.
+        using var buffer = ForgedBuffer.Create(32, 4, 3, xPadding: 2);
+        var pattern = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
+        System.Runtime.InteropServices.Marshal.Copy(pattern, 0, buffer.GetData().Data, pattern.Length);
+
+        var (stride, rowLength, row1, length) = buffer.ReadImage(view =>
+            (view.Stride, view.RowLength, view.GetRow(1).ToArray(), view.Data.Length));
+
+        Assert.Equal(4, rowLength);
+        Assert.Equal(rowLength + 2, stride);
+        Assert.Equal(new byte[] { 7, 8, 9, 10 }, row1);
+        Assert.Equal(16, length); // 6 * 2 + 4
+    }
+
     #endregion
 
     #region Pushed back to the stream (finding 9)

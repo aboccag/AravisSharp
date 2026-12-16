@@ -26,9 +26,17 @@ internal static class ForgedBuffer
     public const int Part2DImage = 0x0001;     // ARV_BUFFER_PART_DATA_TYPE_2D_IMAGE
     public const int PartJpeg = 0x000B;        // ARV_BUFFER_PART_DATA_TYPE_JPEG
 
-    /// <summary>A new buffer of <paramref name="allocated"/> bytes, forged as a successful image.</summary>
+    public const int Multipart = 0x000A;       // ARV_BUFFER_PAYLOAD_TYPE_MULTIPART
+
+    /// <summary>
+    /// A new buffer of <paramref name="allocated"/> bytes, forged as a successful image. Part 0
+    /// starts <paramref name="partOffset"/> bytes into the data and declares
+    /// <paramref name="partSize"/> bytes (the allocation when negative); the received size is
+    /// <paramref name="receivedSize"/> (the allocation when negative).
+    /// </summary>
     public static AravisBuffer Create(int allocated, int width, int height, uint pixelFormat = ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8,
-        int payloadType = Image, int partDataType = Part2DImage, long partSize = -1)
+        int payloadType = Image, int partDataType = Part2DImage, long partSize = -1, long partOffset = 0,
+        long receivedSize = -1, int xPadding = 0)
     {
         var buffer = new AravisBuffer(allocated);
         try
@@ -39,31 +47,39 @@ internal static class ForgedBuffer
             Assert.Equal(allocated, Marshal.ReadInt64(priv, AllocatedSize));
             Assert.Equal((uint)1, AravisNative.arv_buffer_get_n_parts(handle));
             Assert.Equal(1, Marshal.ReadInt32(priv, NParts));
-            Assert.NotEqual(IntPtr.Zero, Marshal.ReadIntPtr(priv, Data));
+            IntPtr data = Marshal.ReadIntPtr(priv, Data);
+            Assert.NotEqual(IntPtr.Zero, data);
 
             Marshal.WriteInt32(priv, Status, 0);                 // ARV_BUFFER_STATUS_SUCCESS
-            Marshal.WriteInt64(priv, ReceivedSize, allocated);
+            Marshal.WriteInt64(priv, ReceivedSize, receivedSize < 0 ? allocated : receivedSize);
             Marshal.WriteInt32(priv, PayloadType, payloadType);
 
             IntPtr part = Marshal.ReadIntPtr(priv, Parts);
-            Marshal.WriteInt64(part, PartDataOffset, 0);
+            Marshal.WriteInt64(part, PartDataOffset, partOffset);
             Marshal.WriteInt64(part, PartSize, partSize < 0 ? allocated : partSize);
             Marshal.WriteInt32(part, PartDataType, partDataType);
             Marshal.WriteInt32(part, PartPixelFormat, unchecked((int)pixelFormat));
             Marshal.WriteInt32(part, PartWidth, width);
             Marshal.WriteInt32(part, PartHeight, height);
-            Marshal.WriteInt32(part, PartXPadding, 0);
+            Marshal.WriteInt32(part, PartXPadding, xPadding);
 
             Assert.Equal(ArvBufferStatus.Success, buffer.Status);
             Assert.Equal((ArvBufferPayloadType)payloadType, buffer.PayloadType);
             // The image getters answer 0, with a GLib critical, for anything else
             // (arv_buffer_part_is_image, arvbuffer.c:36).
-            if (payloadType == Image && partDataType == Part2DImage)
+            if (payloadType is Image or 0x0005 or Multipart or 0x000B && partDataType == Part2DImage)
             {
                 Assert.Equal(width, buffer.Width);
                 Assert.Equal(height, buffer.Height);
                 Assert.Equal(pixelFormat, buffer.PixelFormat);
+                Assert.Equal((xPadding, 0), buffer.GetImagePadding());
+                IntPtr image = AravisNative.arv_buffer_get_image_data(handle, out UIntPtr size);
+                Assert.Equal(data + (nint)partOffset, image);
+                Assert.Equal((ulong)(partSize < 0 ? allocated : partSize), size.ToUInt64());
             }
+            var (start, received) = buffer.GetData();
+            Assert.Equal(data, start);
+            Assert.Equal(receivedSize < 0 ? allocated : receivedSize, received);
             return buffer;
         }
         catch
