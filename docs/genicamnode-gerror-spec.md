@@ -111,3 +111,18 @@ Not applied:
   0 failed, 0 skipped on net8.0 and on net10.0.
 - Not checked: the Basler and Opto Engineering cameras, not discovered that day; a real
   `GError` from the three `Is*`.
+
+## Devil's advocate
+
+16.12.2026, independent reading of `1c5a7a8`: favourable. Its whole-suite run on HEAD
+reproduced 496 passed, 0 failed, 19 skipped per framework, and the red of the new test on
+the base code. Acted on:
+- The issue asks for a real-`GError` test of each changed accessor; only `GetValueAsString`
+  has one, as decided at gate 1 (1a). Stated on the issue and in the merge commit. A custom
+  fake-camera XML (`arv_set_fake_camera_genicam_filename`) with a failing `pIs*` might give
+  the three `Is*` a real `GError`: not tried.
+- The changelog entry changes released members: moved from Fixed to Changed.
+
+Not acted on: the tests README table omits several classes and its totals (405, 387 run)
+were already wrong on main, independently of #20; `FeatureDetails.FromNode` still drops the
+same `GError`s (out of scope, #10 decision).

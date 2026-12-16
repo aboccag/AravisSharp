@@ -101,6 +101,13 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 - `Buffer.Dispose()` no longer swallows exceptions (#7).
 - `GenICamNode` members throw `ObjectDisposedException` once its camera or the node itself
   is disposed (#7).
+- `GenICamNode.IsAvailable`, `IsImplemented`, `IsLocked` and `GetValueAsString` throw
+  `AravisException`, with the domain and code of the native error, instead of dropping the
+  `GError` and returning `false`, `null` or a meaningless value (for a failed read of an
+  integer, float or boolean node, Aravis still formats a string); `GetValueAsString` on a
+  command feature now throws. No public member returns a `GenICamNode` in v0.8.36, so no
+  caller is affected (#20).
+
 
 ### Fixed
 - The declarations of `arv_camera_gv_get_packet_size` and `arv_camera_gv_auto_packet_size`
@@ -140,12 +147,6 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   `Camera.IsUSB3VisionDevice`), and `UvIsBandwidthControlAvailable` returns `false` there
   without calling Aravis. They used to call Aravis anyway, which logged a GLib CRITICAL
   and returned 0, or did nothing for the setter (#19).
-- `GenICamNode.IsAvailable`, `IsImplemented`, `IsLocked` and `GetValueAsString` throw
-  `AravisException`, with the domain and code of the native error, instead of dropping the
-  `GError` and returning `false`, `null` or a meaningless value (for a failed read of an
-  integer, float or boolean node, Aravis still formats a string); `GetValueAsString` on a
-  command feature now throws. No public member returns a `GenICamNode` in v0.8.36, so no
-  caller is affected (#20).
 - The XML documentation of `Stream.SetSocketBufferSize` and `Stream.ConfigureGigEDefaults`
   states that Linux silently caps the socket buffer at `net.core.rmem_max` (#10).
 - `NodeMap.GetNode` returns `null` for a node the device does not have, checked through
