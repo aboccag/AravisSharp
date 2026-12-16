@@ -108,43 +108,43 @@ Jobs, in order:
 
 Windows builds use MSYS2 UCRT64 (MinGW64 until 15.11.2026: MSYS2 dropped its libusb), so the win-x64 DLLs need the Universal C Runtime of Windows 10 and later. macOS builds use Homebrew, `install_name_tool` to rewrite dylib load paths and ad-hoc `codesign`. The scripts run off CI too (the Windows ones in an MSYS2 UCRT64 shell; they read `MINGW_PREFIX`); `build-native-linux-local.sh` runs the Linux job's steps locally.
 
-## Profil de développement
+## Development profile (Profil de développement)
 
-Lu par le module `dev-fix` de la skill AKAtech avant tout travail sur le code.
+Read by the `dev-fix` module of the AKAtech skill before any work on the code.
 
-- **Premier geste de tout cadrage** : `git fetch origin`, puis comparer la branche locale avec
-  `origin/main` et vérifier chaque prémisse sur le code récupéré. Une branche partie d'un `main`
-  local en retard ne peut pas être intégrée.
-- **Type de dépôt** : bibliothèque publiée sur NuGet, dépôt public GitHub. Le module `tracker`
-  (GitLab) ne s'applique pas ici.
-- **Décideur** : alex (propriétaire du dépôt).
-- **Langue** des commits et des docs : anglais.
-- **Zones** (scope des commits) : `interop`, `camera`, `stream`, `genicam`, `utilities`, `tests`,
+- **First step of any framing**: `git fetch origin`, then compare the local branch with
+  `origin/main` and check every premise on the fetched code. A branch cut from a local `main`
+  that is behind cannot be integrated.
+- **Repository type**: library published on NuGet, public GitHub repository. The `tracker`
+  module (GitLab) does not apply here.
+- **Decider**: alex (repository owner).
+- **Language** of commits, docs, issues, pull requests and their comments: English (public
+  repository), the workflow's step checklists included.
+- **Zones** (commit scopes): `interop`, `camera`, `stream`, `genicam`, `utilities`, `tests`,
   `ci`, `build`, `docs`.
-  - **Critiques** (niveau complet d'office) : `interop` — déclarations P/Invoke de `Native/`,
-    propriété et durée de vie des objets natifs (handles, comptage de références GObject). Une
-    erreur y fait planter le processus de l'application qui consomme la bibliothèque.
-- **Tests** :
-  - suite : `dotnet test AravisSharp.Tests/` (net8.0 et net10.0), toute la suite, sur la caméra
-    Fake par défaut ; c'est aussi ce que lance la CI ;
-  - tests matériels : uniquement quand `ARAVIS_TEST_DEVICE_ID` nomme un périphérique ; toute
-    ouverture de caméra dans un test passe par `CameraTestHelpers` (voir « Real hardware is
-    opt-in » plus haut) ;
-  - rouges préexistants connus : aucun relevé sur la branche principale.
-- **Revue ECC du langage** : C# avec `ecc:csharp-reviewer` ; shell, PowerShell et YAML de CI avec
-  un agent généraliste Opus.
-- **Banc** : aucun banc dédié. Une caméra physique du poste sert de matériel de test, un occupant
-  à la fois : deux sessions ne lancent jamais les tests matériels en même temps.
-- **Tracker** : issues GitHub de `aboccag/AravisSharp`, par la commande `gh` ; références de
-  clôture : `Closes #NN`.
-- **Environnement de production** : aucun. La livraison est le paquet NuGet, publié sur les tags
-  de version quand la variable de dépôt `NUGET_PUBLISH` vaut `true`.
-- **Portes du décideur** en plus du module : publication NuGet, tag de version, toute issue ou
-  contribution chez un tiers (Aravis en amont).
-- **Confirmation avant commit, merge ou push** : oui pour le push de `main` (dépôt public) ; non
-  pour les commits et les merges locaux.
-- **Trailer de commit** : aucun.
-- **Interdits propres au projet** :
-  - ne jamais modifier `aravis/` (sous-module) ;
-  - aucun binaire natif ni image de capture dans git.
-- **Procédures ops** : aucune.
+  - **Critical** (complete level by default): `interop`: the P/Invoke declarations of `Native/`,
+    ownership and lifetime of native objects (handles, GObject reference counting). A mistake
+    there crashes the process of the application that uses the library.
+- **Tests**:
+  - suite: `dotnet test AravisSharp.Tests/` (net8.0 and net10.0), the whole suite, on the Fake
+    camera by default; it is also what CI runs;
+  - hardware tests: only when `ARAVIS_TEST_DEVICE_ID` names a device; every camera open in a
+    test goes through `CameraTestHelpers` (see "Real hardware is opt-in" above);
+  - known pre-existing failures: none on the main branch.
+- **ECC language review**: C# with `ecc:csharp-reviewer`; shell, PowerShell and CI YAML with a
+  general-purpose Opus agent.
+- **Test bench**: no dedicated bench. A physical camera on the workstation serves as test
+  hardware, one occupant at a time: two sessions never run the hardware tests at the same time.
+- **Tracker**: GitHub issues of `aboccag/AravisSharp`, through the `gh` command; closing
+  references: `Closes #NN`.
+- **Production environment**: none. The delivery is the NuGet package, published on version
+  tags when the repository variable `NUGET_PUBLISH` is `true`.
+- **Decider gates** on top of the module: NuGet publication, version tag, any issue or
+  contribution to a third party (upstream Aravis).
+- **Confirmation before commit, merge or push**: yes for pushing `main` (public repository); no
+  for local commits and merges.
+- **Commit trailer**: none.
+- **Project-specific prohibitions**:
+  - never modify `aravis/` (submodule);
+  - no native binaries or capture images in git.
+- **Ops procedures**: none.
