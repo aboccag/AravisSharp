@@ -40,11 +40,12 @@ public static class ImageHelper
             throw new NotSupportedException($"PGM format only supports MONO_8. Current format: 0x{pixelFormat:X8}");
         }
 
-        using var file = File.Create(filename);
         // The buffer is held while its memory is written out; the header's sizes come from the
-        // same view as the rows, read under the same hold.
+        // same view as the rows, read under the same hold. The file is created once the view
+        // has been checked, so a refused buffer leaves no file.
         buffer.ReadImage(view =>
         {
+            using var file = File.Create(filename);
             // PGM allows exactly one whitespace byte after maxval, so write "\n", never "\r\n".
             file.Write(System.Text.Encoding.ASCII.GetBytes($"P5\n{view.Width} {view.Height}\n255\n"));
             for (int y = 0; y < view.Height; y++)

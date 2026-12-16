@@ -14,7 +14,9 @@ namespace AravisSharp.Imaging;
 /// and nothing else: there is no colour to grey or grey to colour conversion. They check, in
 /// order: an empty view (<c>default(ImageView)</c>) → <see cref="ArgumentException"/>; a pixel
 /// format of another layout → <see cref="NotSupportedException"/>; a destination too short, or
-/// overlapping the view's data → <see cref="ArgumentException"/>. Only the first
+/// overlapping the view's data → <see cref="ArgumentException"/>. Only the view's
+/// <see cref="ImageView.Data"/>, the whole image, is checked for overlap: a destination may
+/// overlap bytes of the same memory past the whole image. Only the first
 /// <c>Width * Height * channels</c> bytes of the destination are written; the rest is left
 /// unchanged.
 /// </para>
@@ -59,6 +61,11 @@ public static class PixelConversion
     /// Mono14 and Mono16 are read as little-endian 16-bit samples and scaled to 8 bits:
     /// <c>min(sample, max) * 255 / max</c>, truncated, with <c>max = 2^bits - 1</c>.
     /// </summary>
+    /// <remarks>
+    /// A Mono10, Mono12 or Mono14 sample above the declared depth (a camera that does not
+    /// clear the unused high bits) is not an error: it is clamped, so it and every value
+    /// above it saturate to 255.
+    /// </remarks>
     /// <param name="source">A view in the <see cref="PixelLayout.Gray8"/> layout.</param>
     /// <param name="destination">At least <c>Width * Height</c> bytes, not overlapping <paramref name="source"/>.</param>
     /// <returns>The number of bytes written, <c>Width * Height</c>.</returns>
@@ -78,7 +85,8 @@ public static class PixelConversion
             ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_12 => (1 << 12) - 1,
             ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_14 => (1 << 14) - 1,
             ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_16 => (1 << 16) - 1,
-            _ => 0, // Mono8
+            ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8 => 0, // copied
+            _ => throw UnhandledFormat(source),
         };
 
         for (int y = 0; y < source.Height; y++)
@@ -127,9 +135,14 @@ public static class PixelConversion
             return written;
         }
 
-        bool swap = source.PixelFormat is ArvPixelFormat.ARV_PIXEL_FORMAT_BGR_8_PACKED
-                                       or ArvPixelFormat.ARV_PIXEL_FORMAT_BGRA_8_PACKED;
-        int inBytes = source.BytesPerPixel; // 3 or 4
+        (bool swap, int inBytes) = source.PixelFormat switch
+        {
+            ArvPixelFormat.ARV_PIXEL_FORMAT_RGB_8_PACKED => (false, 3),
+            ArvPixelFormat.ARV_PIXEL_FORMAT_BGR_8_PACKED => (true, 3),
+            ArvPixelFormat.ARV_PIXEL_FORMAT_RGBA_8_PACKED => (false, 4),
+            ArvPixelFormat.ARV_PIXEL_FORMAT_BGRA_8_PACKED => (true, 4),
+            _ => throw UnhandledFormat(source),
+        };
         int width = source.Width;
         for (int y = 0; y < source.Height; y++)
         {
@@ -169,7 +182,12 @@ public static class PixelConversion
             throw LayoutNotSupported(source, nameof(ToRgba32), "the Rgba32 layout");
         int written = CheckDestination(source, destination, 4);
 
-        bool swap = source.PixelFormat == ArvPixelFormat.ARV_PIXEL_FORMAT_BGRA_8_PACKED;
+        bool swap = source.PixelFormat switch
+        {
+            ArvPixelFormat.ARV_PIXEL_FORMAT_RGBA_8_PACKED => false,
+            ArvPixelFormat.ARV_PIXEL_FORMAT_BGRA_8_PACKED => true,
+            _ => throw UnhandledFormat(source),
+        };
         int rowBytes = source.RowLength;
         for (int y = 0; y < source.Height; y++)
         {
@@ -259,6 +277,11 @@ public static class PixelConversion
     private static NotSupportedException LayoutNotSupported(ImageView source, string conversion, string accepted) =>
         new($"{conversion} accepts the pixel formats of {accepted}; pixel format 0x{source.PixelFormat:X8} " +
             $"is in the {GetDisplayLayout(source.PixelFormat)} layout.");
+
+    // A format of the layout that the conversion does not handle: a table out of step with
+    // GetDisplayLayout, never a silent fallback.
+    private static NotSupportedException UnhandledFormat(ImageView source) =>
+        new($"Pixel format 0x{source.PixelFormat:X8} has no conversion.");
 
     private static int CheckDestination(ImageView source, Span<byte> destination, int bytesPerPixel)
     {

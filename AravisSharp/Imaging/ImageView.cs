@@ -62,6 +62,7 @@ public readonly ref struct ImageView
                 throw new ArgumentOutOfRangeException(nameof(stride), stride,
                     $"The stride must be at least the row length, {(long)width * bytesPerPixel} bytes.");
             case Fault.TooLarge:
+            case Fault.StrideTooLarge:
                 throw new ArgumentException(
                     $"A {width}x{height} image with a stride of {stride} bytes is larger than {int.MaxValue} bytes.", nameof(data));
             default:
@@ -85,7 +86,7 @@ public readonly ref struct ImageView
     /// sizes come from the buffer and not from the caller.
     /// </summary>
     /// <exception cref="NotSupportedException">The pixel format gives 0 bits per pixel or a packed format. Checked first.</exception>
-    /// <exception cref="InvalidOperationException">Width or height not positive, negative padding, a payload shorter than the whole image, or a stride or whole image larger than <see cref="int.MaxValue"/> bytes.</exception>
+    /// <exception cref="InvalidOperationException">Width or height not positive, negative padding, a stride or whole image larger than <see cref="int.MaxValue"/> bytes, or a payload shorter than the whole image; each with its own message.</exception>
     internal static ImageView FromPayload(ReadOnlySpan<byte> payload, int width, int height, int xPadding, uint pixelFormat)
     {
         var fault = Validate(payload.Length, width, height, pixelFormat, null, xPadding, out int bytesPerPixel, out _);
@@ -95,11 +96,20 @@ public readonly ref struct ImageView
                 break;
             case Fault.Format:
                 throw FormatNotSupported(pixelFormat);
+            case Fault.Width:
+                throw new InvalidOperationException($"The buffer's image width must be positive: {width}.");
+            case Fault.Height:
+                throw new InvalidOperationException($"The buffer's image height must be positive: {height}.");
+            case Fault.Stride:
+                throw new InvalidOperationException($"The buffer's row padding must not be negative: {xPadding}.");
+            case Fault.StrideTooLarge:
+                throw new InvalidOperationException(
+                    $"The buffer's stride, {(long)width * bytesPerPixel + xPadding} bytes ({xPadding} bytes of row padding), is larger than {int.MaxValue} bytes.");
             case Fault.TooLarge:
                 throw new InvalidOperationException(
                     $"A {width}x{height} image with {xPadding} bytes of row padding is larger than {int.MaxValue} bytes.");
             default:
-                // Width, height, padding or a short payload: the message of the exports before #24.
+                // A short payload: the message of the exports before #24.
                 throw new InvalidOperationException(
                     $"Buffer holds {payload.Length} bytes, too few for a {width}x{height} image with {xPadding} bytes of row padding.");
         }
@@ -142,7 +152,7 @@ public readonly ref struct ImageView
         return _data.Slice(y * Stride, RowLength);
     }
 
-    private enum Fault { None, Format, Width, Height, Stride, TooLarge, TooShort }
+    private enum Fault { None, Format, Width, Height, Stride, StrideTooLarge, TooLarge, TooShort }
 
     /// <summary>
     /// The one validation of the constructor and of <see cref="FromPayload"/> (K3), in long
@@ -170,8 +180,10 @@ public readonly ref struct ImageView
         if (actualStride < rowLength)
             return Fault.Stride;
 
+        if (actualStride > int.MaxValue)
+            return Fault.StrideTooLarge;
         long whole = WholeImage(width, height, bytesPerPixel, actualStride);
-        if (actualStride > int.MaxValue || whole > int.MaxValue)
+        if (whole > int.MaxValue)
             return Fault.TooLarge;
         if (dataLength < whole)
             return Fault.TooShort;
