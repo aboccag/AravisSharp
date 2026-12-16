@@ -336,7 +336,69 @@ public class Buffer : IDisposable
         return new ReadOnlySpan<byte>((void*)dataPtr, size);
     }
 
-    public TResult ReadImage<TResult>(ImageViewReader<TResult> read) => throw new NotImplementedException();
+    /// <summary>
+    /// Runs <paramref name="read"/> once on a view of the image in this buffer, while holding
+    /// the buffer: neither <see cref="Dispose()"/>, nor a push to a stream, nor the finalizer
+    /// can free its memory before <paramref name="read"/> returns, whatever the thread.
+    /// </summary>
+    /// <typeparam name="TResult">What <paramref name="read"/> returns, for example a copy of the pixels
+    /// converted by <see cref="PixelConversion"/>.</typeparam>
+    /// <param name="read">Reads the view. It is called at most once, on the calling thread; an exception
+    /// it throws propagates unchanged, and the buffer is let go either way.</param>
+    /// <returns>What <paramref name="read"/> returned.</returns>
+    /// <remarks>
+    /// <para>
+    /// The view, and every span taken from it, are valid only inside <paramref name="read"/>:
+    /// <see cref="ImageView"/> is a <c>ref struct</c>, so it cannot be stored or returned.
+    /// The view is part 0 of the buffer, the image that <see cref="Width"/>,
+    /// <see cref="Height"/>, <see cref="PixelFormat"/> and <see cref="GetImagePadding"/>
+    /// describe, all read under the same hold as the pixels. Its pixel format is an
+    /// <c>ArvPixelFormat</c> value (GenICam PFNC), the constants of <c>ArvPixelFormat</c>.
+    /// </para>
+    /// <para>
+    /// As with <see cref="CopyData"/>: pushing the buffer to a stream from another thread
+    /// while <paramref name="read"/> runs does not free the memory, but gives the buffer back
+    /// to the stream thread, which may start writing the next frame into it; the view then
+    /// shows a mix of two frames. Do not push a buffer that is still being read.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="read"/> is null (checked first).</exception>
+    /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
+    /// <exception cref="InvalidOperationException">The buffer status is not <see cref="ArvBufferStatus.Success"/>; the buffer has no part;
+    /// or its width or height is not positive, its row padding is negative, or its data is shorter than the whole image or larger than <see cref="int.MaxValue"/> bytes.</exception>
+    /// <exception cref="NotSupportedException">The pixel format does not have a whole number of bytes per pixel (0 bits, or a packed
+    /// format such as Mono12Packed).</exception>
+    public unsafe TResult ReadImage<TResult>(ImageViewReader<TResult> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+
+        // One lease for the metadata, the pixels and the callback; native calls on its handle
+        // only: the public properties take leases of their own, and would throw
+        // ObjectDisposedException halfway through a concurrent Dispose() (K5).
+        using var lease = AcquireHandle();
+
+        var status = AravisNative.arv_buffer_get_status(lease.Handle);
+        if (status != ArvBufferStatus.Success)
+            throw new InvalidOperationException($"Cannot read the image of a buffer with status: {status}");
+
+        // With no part, arv_buffer_get_image_data returns NULL with a GLib critical (K1).
+        if (AravisNative.arv_buffer_get_n_parts(lease.Handle) == 0)
+            throw new InvalidOperationException("The buffer has no image part.");
+
+        int width = AravisNative.arv_buffer_get_image_width(lease.Handle);
+        int height = AravisNative.arv_buffer_get_image_height(lease.Handle);
+        uint pixelFormat = AravisNative.arv_buffer_get_image_pixel_format(lease.Handle);
+        AravisNative.arv_buffer_get_image_padding(lease.Handle, out int xPadding, out _);
+        // Part 0, not arv_buffer_get_data: a multipart or chunk payload does not start with the image (K1).
+        IntPtr data = AravisNative.arv_buffer_get_image_data(lease.Handle, out UIntPtr nativeSize);
+
+        // A whole image never exceeds int.MaxValue bytes (FromPayload checks it): a larger part
+        // is read as its first int.MaxValue bytes.
+        int size = data == IntPtr.Zero ? 0 : (int)Math.Min(nativeSize.ToUInt64(), int.MaxValue);
+        var payload = size == 0 ? ReadOnlySpan<byte>.Empty : new ReadOnlySpan<byte>((void*)data, size);
+
+        return read(ImageView.FromPayload(payload, width, height, xPadding, pixelFormat));
+    }
 
     /// <summary>Reads the data of <see cref="ReadData{TResult}"/>, while the buffer is held.</summary>
     internal delegate TResult DataReader<TResult>(ReadOnlySpan<byte> data);
