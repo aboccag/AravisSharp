@@ -3,34 +3,49 @@ using AravisSharp.Utilities;
 namespace AravisSharp.Tests.RedTeam;
 
 /// <summary>
-/// Red team of #24, pass 2 (RT-3): the exports read <see cref="Buffer.PixelFormat"/> before
-/// <see cref="Buffer.ReadImage{TResult}"/> checks the payload type. On a buffer that holds no
-/// image (a JPEG payload here), <c>arv_buffer_get_image_pixel_format</c> answers 0 with a GLib
-/// critical (arv_buffer_part_is_image, arvbuffer.c:36), and the export throws
-/// <see cref="NotSupportedException"/> naming pixel format 0x00000000 instead of the
-/// <see cref="InvalidOperationException"/> "holds no image" that ReadImage gives and that the
-/// exports document for a buffer with no image part.
+/// Red team of #24, pass 2 (RT-3), with the expectation set by spec addendum B (alex,
+/// 2026-12-16): on a buffer that holds no image, <see cref="ImageHelper.SaveToPng"/>,
+/// <see cref="ImageHelper.SaveToJpeg"/> and <see cref="ImageHelper.SaveToPgm"/> throw
+/// <see cref="NotSupportedException"/> naming why (the payload type, part 0's data type, or no
+/// part), write no file, and log no GLib critical: they check before reading the pixel format,
+/// whose getter logs one on such a buffer (arv_buffer_part_is_image, arvbuffer.c:36).
+/// <see cref="Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/>.
+/// The red team first expected <see cref="InvalidOperationException"/> from the exports too;
+/// addendum B kept <see cref="NotSupportedException"/> for them (AC-6).
 /// </summary>
-/// <remarks>
-/// Aligned with the decision of spec addendum B (alex, 2026-12-16): the exports keep
-/// <see cref="NotSupportedException"/> for a buffer that holds no image (AC-6), but check the
-/// payload type before the pixel format, so no GLib critical is logged and the message names
-/// the payload type. <see cref="Buffer.ReadImage{TResult}"/> keeps
-/// <see cref="InvalidOperationException"/>.
-/// </remarks>
 public class ExportCheckOrderRedTeamTests
 {
-    public static TheoryData<string> Exports => new() { "png", "jpeg", "pgm" };
+    /// <summary>Export, the forged buffer's kind, and what the message must name.</summary>
+    public static TheoryData<string, string, string> Exports
+    {
+        get
+        {
+            var data = new TheoryData<string, string, string>();
+            foreach (var export in new[] { "png", "jpeg", "pgm" })
+            {
+                data.Add(export, "jpeg-payload", "Jpeg");
+                data.Add(export, "image-payload-jpeg-part", "0x000B");
+                data.Add(export, "multipart-jpeg-part", "0x000B");
+                data.Add(export, "no-part", "no part");
+            }
+            return data;
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Exports))]
     // ForgedBuffer pins the 64-bit layout: a 32-bit process returns early.
-    public void Export_NonImagePayload_ThrowsNotSupported_NamingThePayloadType_WithoutAGLibCritical(string export)
+    public void Export_NonImagePayload_ThrowsNotSupported_NamingThePayloadType_WithoutAGLibCritical(string export, string kind, string named)
     {
         if (!NativeTestEnvironment.IsAravisAvailable || !Environment.Is64BitProcess)
             return;
-        using var buffer = ForgedBuffer.Create(64, width: 8, height: 8,
-            payloadType: ForgedBuffer.Jpeg, partDataType: ForgedBuffer.PartJpeg);
+        using var buffer = kind switch
+        {
+            "jpeg-payload" => ForgedBuffer.Create(64, width: 8, height: 8, payloadType: ForgedBuffer.Jpeg, partDataType: ForgedBuffer.PartJpeg),
+            "image-payload-jpeg-part" => ForgedBuffer.Create(64, width: 8, height: 8, partDataType: ForgedBuffer.PartJpeg),
+            "multipart-jpeg-part" => ForgedBuffer.Create(64, width: 8, height: 8, payloadType: ForgedBuffer.Multipart, partDataType: ForgedBuffer.PartJpeg),
+            _ => ForgedBuffer.Create(64, width: 8, height: 8, noPart: true),
+        };
         string file = Path.Combine(Path.GetTempPath(), $"rt3-{Guid.NewGuid():N}.{export}");
         try
         {
@@ -49,7 +64,7 @@ public class ExportCheckOrderRedTeamTests
 
             var thrown = Record.Exception(save);
             Assert.IsType<NotSupportedException>(thrown);
-            Assert.Contains("Jpeg", thrown.Message);
+            Assert.Contains(named, thrown.Message);
             Assert.False(File.Exists(file));
             // Neither the pixel format nor any other image getter was reached.
             Assert.Empty(log.Criticals);

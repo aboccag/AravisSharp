@@ -32,11 +32,13 @@ internal static class ForgedBuffer
     /// A new buffer of <paramref name="allocated"/> bytes, forged as a successful image. Part 0
     /// starts <paramref name="partOffset"/> bytes into the data and declares
     /// <paramref name="partSize"/> bytes (the allocation when negative); the received size is
-    /// <paramref name="receivedSize"/> (the allocation when negative).
+    /// <paramref name="receivedSize"/> (the allocation when negative). With
+    /// <paramref name="noPart"/>, the part count is then set to 0, after every check: the parts
+    /// array stays allocated, and the finalizer frees it as usual (arv_buffer_finalize).
     /// </summary>
     public static AravisBuffer Create(int allocated, int width, int height, uint pixelFormat = ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8,
         int payloadType = Image, int partDataType = Part2DImage, long partSize = -1, long partOffset = 0,
-        long receivedSize = -1, int xPadding = 0)
+        long receivedSize = -1, int xPadding = 0, bool noPart = false)
     {
         var buffer = new AravisBuffer(allocated);
         try
@@ -80,6 +82,12 @@ internal static class ForgedBuffer
             var (start, received) = buffer.GetData();
             Assert.Equal(data, start);
             Assert.Equal(receivedSize < 0 ? allocated : receivedSize, received);
+
+            if (noPart)
+            {
+                Marshal.WriteInt32(priv, NParts, 0);
+                Assert.Equal((uint)0, AravisNative.arv_buffer_get_n_parts(handle));
+            }
             return buffer;
         }
         catch
