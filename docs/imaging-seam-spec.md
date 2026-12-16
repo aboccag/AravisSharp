@@ -1,0 +1,283 @@
+# Spec: public image view of a Buffer and managed pixel conversions
+
+Issue #24, level complet (proposed), type feature, zones stream and utilities, critical zone
+interop (`Buffer.ReadImage` holds native buffer memory). Written on 2026-12-16 against `main`
+at `983ce66`, before any change. Part of the ImageSharp decoupling (#24 → #25 → #26 + #27,
+released together in 0.8.36.1). `NON VÉRIFIÉ` marks what was not checked.
+
+## Premises checked on `983ce66`
+
+- **Confirmed.** `Buffer.ReadData<TResult>` and its `DataReader<TResult>` delegate are
+  `internal` (`AravisSharp/Buffer.cs:338-354`). They take a lease (`AcquireHandle`) for the
+  whole callback, so `Dispose()`, a push or the finalizer cannot release the native buffer
+  before the callback returns.
+- **Confirmed.** The public ways to read the payload are `GetData()` / `GetDataSpan()`
+  (`:265`, `:326`), which nothing holds once they return (their remarks say so), and
+  `CopyData()` / `CopyDataTo()` (`:288`, `:294`), which copy the whole payload.
+- **Confirmed.** The conversions are private or tied to ImageSharp types in
+  `AravisSharp/Utilities/ImageHelper.cs`: `GetPackedPixels` (`:187-206`, padding removal and
+  the whole-image check), the Mono10-16 scaling (`:133-154`, `min(raw, max) * 255 / max` on
+  little-endian `uint16`), RGB8/RGBA8/BGR8/BGRA8 through `L8`, `Rgb24`, `Rgba32`, `Bgr24`,
+  `Bgra32` (`:155-170`), and `DemosaicBayer8` (`:229-287`, public).
+- **Partly false: "the pixels `SaveToPng` writes today" for RGBA8 and BGRA8.** Measured with
+  ImageSharp 3.1.12 (the version the package references, `AravisSharp.csproj:50`) in a
+  throw-away probe: an image loaded as `Rgba32` or `Bgra32` is written as a PNG of colour type
+  `RgbWithAlpha`, 8 bits; `L8` as `Grayscale`; `Bgr24` as `Rgb`. `SaveToPng` therefore keeps
+  the alpha channel of RGBA8 and BGRA8, and `ToRgb24` (3 bytes per pixel) cannot equal it byte
+  for byte on those two formats. See question 1.
+- **False in its wording: "the existing `ReadData` concurrency tests".** No test calls
+  `ReadData`. The pattern that exists is `HandleLifetimeTests.Buffer_DisposedWhileALeaseIsHeld_ShouldReleaseOnlyWhenTheLeaseIsReturned`
+  (`AravisSharp.Tests/HandleLifetimeTests.cs:267-280`), with `GObjectReleaseProbe`, and
+  `ConcurrencyTests.Buffer_ReadWhilePushedAndTheStreamDisposed_ShouldOnlyEverThrowObjectDisposed`
+  (`ConcurrencyTests.cs:378`). The AC-1 test follows the first one.
+- **Constraint found.** The Aravis fake camera always sets `x_padding = 0`
+  (`aravis/src/arvfakecamera.c:798`) and the binding has no way to set the padding of a
+  native buffer: AC-3 cannot be exercised through a real `Buffer`. It is tested on the managed
+  view (an internal factory that `ReadImage` itself uses) and on hardware only if a named
+  camera pads its rows (`NON VÉRIFIÉ` otherwise).
+- **Fact used for `BytesPerPixel`.** PFNC pixel formats carry their bits per pixel in bits
+  16-23 (`ARV_PIXEL_FORMAT_BIT_PER_PIXEL`, `aravis/src/arvenums.h:121`). Every format
+  `ImageHelper.GetBytesPerPixel` knows agrees with `bits / 8` (Mono10-16 are 16-bit unpacked:
+  `0x0110...`).
+- **Guard already in place.** `LeaseCoverageTests.TheLibrary_ReadsBufferMemoryOnlyInsideBuffer`
+  (`LeaseCoverageTests.cs:94-107`) forbids `GetData`/`GetDataSpan` outside `Buffer.cs`: the
+  new `ReadImage` lives in `Buffer.cs`, and `ImageHelper` must go through it.
+- No earlier work: no commit or branch mentions `ReadImage`, `ImageView` or `PixelConversion`.
+
+## Definitions
+
+- **Row bytes**: `Width * BytesPerPixel`, the pixels of one row.
+- **Stride**: row bytes plus the X padding (`arv_buffer_get_image_padding`), the distance
+  between the starts of two rows.
+- **Whole image**: `Stride * (Height - 1) + row bytes` bytes. The last row's padding may be
+  missing; the Y padding (after the image) is ignored.
+- **Display layout**: `Gray8` (1 byte per pixel) for Mono8 and Mono10/12/14/16; `Rgb24`
+  (R, G, B) for RGB8, BGR8, RGBA8, BGRA8 and the four Bayer 8 formats; `Unsupported` for
+  everything else.
+
+## Public surface (additive, namespace `AravisSharp.Imaging`)
+
+```csharp
+public readonly ref struct ImageView
+{
+    // Validating constructor, so that conversions can run on data that is not a Buffer
+    // (and be tested without a camera). Throws ArgumentOutOfRangeException / ArgumentException.
+    public ImageView(ReadOnlySpan<byte> data, int width, int height, int stride, uint pixelFormat);
+
+    public int Width { get; }
+    public int Height { get; }
+    public int Stride { get; }          // row bytes + X padding
+    public uint PixelFormat { get; }    // ArvPixelFormat value
+    public int BytesPerPixel { get; }   // PFNC bits / 8
+    public ReadOnlySpan<byte> Data { get; }       // exactly the whole image (definition above)
+    public ReadOnlySpan<byte> GetRow(int y);      // row bytes, padding excluded; ArgumentOutOfRangeException outside [0, Height)
+}
+
+public delegate TResult ImageViewReader<TResult>(ImageView view);
+
+public enum PixelLayout { Unsupported, Gray8, Rgb24 }
+
+public static class PixelConversion
+{
+    public static PixelLayout GetDisplayLayout(uint pixelFormat);
+    public static void ToGray8(ImageView source, Span<byte> destination);   // Width*Height bytes, packed
+    public static void ToRgb24(ImageView source, Span<byte> destination);   // Width*Height*3 bytes, packed
+    public static byte[] DemosaicBayer8(ReadOnlySpan<byte> data, int width, int height, uint pixelFormat);
+}
+
+// AravisSharp.Buffer
+public TResult ReadImage<TResult>(ImageViewReader<TResult> read);
+```
+
+The constructor of `ImageView` is not in the issue: it is proposed here (question 2).
+
+## Behaviour
+
+- `ReadImage` takes one lease and reads status, width, height, pixel format, X padding and the
+  data pointer under it, then calls `read` once, still under the lease. Checks, in order:
+  `read` null → `ArgumentNullException` (before the lease); disposed or pushed →
+  `ObjectDisposedException`; status not `Success` → `InvalidOperationException`; bits per
+  pixel not a multiple of 8 (packed 10/12-bit formats such as Mono12Packed) →
+  `NotSupportedException` (question 3); width or height not positive, or payload shorter than
+  the whole image → `InvalidOperationException`. The messages name the status, the sizes and
+  the padding, as `EnsureSuccess` / `GetPackedPixels` do today.
+- An exception thrown by `read` propagates unchanged and the lease is returned.
+- `ReadImage` works on any format whose bits per pixel are a multiple of 8, displayable or
+  not (YUV422, Bayer16, RGB16…): the view does not interpret pixels, the conversions do.
+- The view cannot outlive the callback: it is a `ref struct`, and `TResult` cannot be a
+  `ref struct` (no `allows ref struct` on the delegate). The remarks also say what
+  `CopyData` says: pushing the buffer from another thread during the callback does not free
+  the memory, but the stream may start writing the next frame into it.
+- `ToGray8`: Mono8 copies the rows; Mono10/12/14/16 read little-endian `uint16` and write
+  `min(raw, max) * 255 / max` with `max = 2^bits - 1`, as today.
+- `ToRgb24`: RGB8 copies; BGR8 swaps R and B; RGBA8 drops A; BGRA8 swaps and drops A; Bayer 8
+  uses the bilinear demosaic of `DemosaicBayer8`, reading rows through the stride (no
+  intermediate packed copy).
+- Both conversions write packed rows, `destination` may be longer than needed (the rest is
+  untouched), and they throw: `NotSupportedException` when the format's display layout is not
+  theirs (`ToGray8` on RGB8, `ToRgb24` on Mono8, either on an `Unsupported` format)
+  (question 4); `ArgumentException` when `destination` is too short or the view is empty
+  (`default(ImageView)`). `source` and `destination` must not overlap.
+- `PixelConversion.DemosaicBayer8` has the signature, checks, exception order and output of
+  today's `ImageHelper.DemosaicBayer8`; `ImageHelper.DemosaicBayer8` delegates to it.
+- `ImageHelper` keeps its public API and outputs. `SaveToPgm`, `SaveToPng` and `SaveToJpeg`
+  read pixels through `ReadImage` and the conversions; RGBA8 and BGRA8 keep their alpha in
+  `SaveToPng` (read from the view's rows, not through `ToRgb24`) until #25 decides otherwise
+  (question 1). `EnsureSuccess` and the `NotSupportedException` checks stay first, so the
+  exception types and their order do not change.
+
+## Acceptance criteria
+
+| # | Must happen | Must NOT happen |
+|---|---|---|
+| AC-1 | `ReadImage` holds the buffer for the whole callback: `Dispose()` called inside the callback, from the same thread and from another thread, leaves the native buffer unreleased (`GObjectReleaseProbe` count 0) and the payload readable and unchanged until the callback returns; the count is 1 after it. Same when `read` throws. | The native buffer released, or released twice, while or after the callback runs. |
+| AC-2 | `InvalidOperationException` when the status is not `Success` (an allocated, never-filled `Buffer`) or the payload holds less than a whole image (the internal factory with a short span); `NotSupportedException` for a sub-byte packed format; `ObjectDisposedException` on a disposed buffer; `ArgumentNullException` for a null callback. The callback is not called in any of these cases. | A view handed out over a short payload; a silent empty view. |
+| AC-3 | `Stride` = row bytes + X padding; `GetRow(y)` starts at `y * Stride` and is row bytes long; `Data` is exactly the whole image; `GetRow` outside `[0, Height)` throws `ArgumentOutOfRangeException`. Tested on views with and without padding. | A row read across the padding; a last row that requires padding the payload does not have. |
+| AC-4 | `ToGray8` / `ToRgb24` give, byte for byte, the pixels `SaveToPng` writes today for Mono8, Mono10/12/14/16, RGB8, BGR8 and the four Bayer 8 formats, and its R, G, B channels for RGBA8 and BGRA8 (subject to question 1); with and without padding. `GetDisplayLayout` returns `Unsupported` for any other format and both conversions throw `NotSupportedException` for it. Expected values are computed in the test, independently of ImageSharp and of `ImageHelper`. | A conversion checked only against itself or against the code it replaced. |
+| AC-5 | `ImageHelper.DemosaicBayer8` keeps its signature and behaviour and delegates to `PixelConversion.DemosaicBayer8`. `BayerDemosaicTests` passes unchanged (no diff to the file). | — |
+| AC-6 | `ImageHelper` uses `ReadImage` and `PixelConversion` and no longer has `GetPackedPixels` or its own Mono scaling. Its exports are unchanged: `MonoExportFakeCameraTests`, `BayerExportFakeCameraTests` and `ImageAcquisitionTests` pass unchanged. `LeaseCoverageTests` passes. Whole suite green on the Fake camera, net8.0 and net10.0. | A change to the ImageSharp version, to `aravis/` or to any existing public signature. |
+| AC-7 | XML docs on every new public member (exceptions, lifetime of the view, the push caveat), checked by a test on the generated XML documentation (K17); CHANGELOG *Unreleased* has an *Added* entry (and *Fixed* for K1 and K12); the `CLAUDE.md` architecture tree lists `Imaging/`. | — |
+| AC-8 | The `ImageView` constructor and `ReadImage` share one validation (K3): width or height ≤ 0 and stride < row bytes → `ArgumentOutOfRangeException`; bits per pixel 0 or not a multiple of 8 → `NotSupportedException`; data shorter than the whole image, or a whole image above `int.MaxValue` → `ArgumentException` (constructor) / `InvalidOperationException` (`ReadImage`), with int-boundary cases. `GetDisplayLayout` is checked format by format against the Definitions table. A destination longer than needed keeps its tail unchanged. | An overflowed size accepted; a view whose `Data` is shorter than `Height` rows. |
+
+## Open questions (gate 1)
+
+1. **RGBA8 / BGRA8 and the alpha channel.** Today `SaveToPng` writes RGBA. The seam of the
+   issue has no RGBA layout.
+   - (a) Keep the issue's API. `ToRgb24` drops alpha; AC-4 compares R, G, B only for these
+     two formats. `ImageHelper` keeps writing RGBA in #24 (reads the view rows itself).
+     Whether the dependency-free PNG encoder of #25 keeps alpha (colour type 6) is decided
+     in #25; this spec records the fact for it.
+   - (b) Add `PixelLayout.Rgba32` and `PixelConversion.ToRgba32` now; `GetDisplayLayout`
+     returns `Rgba32` for RGBA8 and BGRA8; `ToRgb24` still accepts them. A larger public
+     surface, but the seam then covers everything `SaveToPng` writes, and #25 has what it
+     needs.
+
+   Recommendation: (a). RGBA8/BGRA8 machine-vision cameras are rare and their alpha is
+   padding, not transparency; #25 can keep alpha internally from the view if alex wants
+   `SaveToPng` unchanged. The public surface stays as small as the issue proposes.
+2. **A public `ImageView` constructor.** Not in the issue. It lets a caller convert data
+   that does not come from a `Buffer` (a copy, a file) and lets the conversions be tested
+   without a camera. (a) Public and validating. (b) Internal only (tests through
+   `InternalsVisibleTo`). Recommendation: (a); it adds no risk, the view holds only a span.
+3. **Sub-byte packed formats** (Mono10p, Mono12Packed, Bayer12p…). (a) `ReadImage` throws
+   `NotSupportedException`; a later issue can add a `BitsPerPixel` property and bit-level
+   row lengths. (b) Support them now with `BitsPerPixel` and `RowLength =
+   ceil(Width * bits / 8)`. Recommendation: (a), out of the decoupling's scope.
+4. **Layout mismatch.** (a) Strict: `ToGray8` only for the `Gray8` layout, `ToRgb24` only
+   for `Rgb24`, `NotSupportedException` otherwise. (b) Lenient: `ToRgb24` also expands gray
+   to R=G=B, `ToGray8` reduces colour by luminance. Recommendation: (a): no conversion that
+   `SaveToPng` does not do today, and no luminance formula to agree on.
+5. **Level.** Proposed `niveau::complet` (the label on the issue): a new public API in the
+   `interop` critical zone (`ReadImage` hands out native memory). Council, red team, silent
+   failure hunter and test analyst follow. No bench: hardware tests only if
+   `ARAVIS_TEST_DEVICE_ID` names a camera.
+
+## Council (2026-12-16)
+
+Three fresh voices (skeptic, pragmatic, critic) on this spec alone, plus the blueprint. The
+orchestrator checked the findings that change the interop surface against the Aravis source.
+Each line: finding, voice, proposed resolution. Questions 6 to 8 below are new.
+
+- **K1, High (skeptic), checked.** `arv_buffer_get_data` returns the start of the whole
+  payload (`aravis/src/arvbuffer.c:156-164`), but the image getters read part 0
+  (`arv_buffer_get_image_width` → `arv_buffer_get_part_width (buffer, 0)`, `:866`). On a
+  multipart, GenDC or extended-chunk buffer the view would start at the wrong byte and the
+  size check would still pass. `arv_buffer_get_image_data` (since 0.8.25) returns part 0's
+  pointer and size (`:551-559`); the fake, GigE and USB3 streams all set part 0's size
+  (`arvfakecamera.c:811`, `arvgvstream.c:815`, `arvuvstream.c:328`, `:729`). A buffer can have
+  zero parts (`arvbuffer.c:937`, `:964`), and then `arv_buffer_get_part_data` returns NULL
+  with a GLib critical. **Resolution:** `ReadImage` reads `arv_buffer_get_n_parts` and
+  `arv_buffer_get_image_data` (two new P/Invokes, interop zone), and throws
+  `InvalidOperationException` when there is no part. `ImageHelper`'s exports read part 0 too:
+  a fix for multipart and chunk payloads, in the CHANGELOG.
+- **K2, High (skeptic).** Pixel format 0, or any format with 0 bits per pixel, gives an empty
+  "whole image" that passes the size check. **Resolution:** bits per pixel 0 or not a
+  multiple of 8 → `NotSupportedException`, in `ReadImage` and the constructor.
+- **K3, Medium (skeptic, critic, blueprint).** Size arithmetic and validation unspecified.
+  **Resolution:** one validation core for the constructor and `ReadImage`; all arithmetic in
+  `long`; negative padding, stride below row bytes, and any whole image or destination size
+  above `int.MaxValue` rejected. AC-8 pins it.
+- **K4, Medium (skeptic, blueprint).** Exception order of the conversions. **Resolution:**
+  empty view (`ArgumentException`), then layout (`NotSupportedException`), then destination
+  length and overlap (`ArgumentException`).
+- **K5, Medium (skeptic).** `ReadImage` must read status, sizes and data through
+  `lease.Handle` with direct native calls, not the public properties (each takes its own
+  lease and would throw `ObjectDisposedException` halfway through a concurrent `Dispose`).
+  **Resolution:** written into Behaviour.
+- **K6, Medium (skeptic).** AC-1 on a never-filled buffer would pass with the callback never
+  running. **Resolution:** AC-1 uses a frame popped from the Fake stream and asserts the
+  callback ran exactly once. The other-thread `Dispose` is joined (`Task.Run(...).Wait()`),
+  no sleep (pragmatic: no timing flake on ARM64).
+- **K7, Medium (skeptic, pragmatic, critic).** Two demosaic implementations could diverge.
+  **Resolution:** one internal kernel that takes a stride; packed means stride = width.
+  Test: `ToRgb24` on a padded view equals the packed demosaic of the same pixels.
+- **K8, Low (skeptic, pragmatic).** Overlap unchecked. **Resolution:** `Overlaps` →
+  `ArgumentException`.
+- **K9, Low (skeptic).** Alpha in `SaveToPng` untested. **Resolution:** a test decodes the
+  PNG written for RGBA8 and BGRA8 and checks colour type `RgbWithAlpha` and the pixels.
+- **K10, Low (skeptic).** The no-escape claim depends on the language version. **Resolution:**
+  a reflection test: `ImageView` is by-ref-like, and no public member returns a pointer.
+- **K11, Medium (pragmatic).** A Bayer oracle written in the test would duplicate the
+  algorithm. **Resolution:** hand-worked golden arrays (one small image per CFA order), plus
+  the padded = packed equality; computed expectations only for Mono scaling and channel
+  order.
+- **K12, Low (pragmatic).** `ImageHelper` reads width, height, format and padding before it
+  takes the lease today (`ImageHelper.cs:34-44`, `:115-122`). **Resolution:** through
+  `ReadImage` they are read under it; listed as a fix in the CHANGELOG.
+- **K13, Low (pragmatic).** For #25: `ImageHelper` keeps its ImageSharp calls in one private
+  encode method that takes packed rows, so #25 replaces one function.
+- **K14, Medium (critic).** `RowLength` should exist now so that sub-byte formats can come
+  later without changing `GetRow`. **Resolution:** add `int RowLength` (row bytes).
+- **K15, Medium (critic).** The constructor's validation, the `GetDisplayLayout` table and
+  "destination tail untouched" were not pinned. **Resolution:** AC-8 below, and AC-4 gets the
+  table.
+- **K16, Medium (critic).** `uint` pixel formats are spelled only in `AravisSharp.Native`.
+  **Resolution:** keep `uint` (it is `Buffer.PixelFormat`'s type); the docs name
+  `ArvPixelFormat` and the PFNC values. Public constants: a follow-up, not here.
+- **K17, Medium (critic).** AC-7 cannot be checked: `CS1591` is suppressed
+  (`AravisSharp.csproj:13`). **Resolution:** a test reads the generated XML documentation and
+  requires an entry for every public member of `AravisSharp.Imaging` and for
+  `Buffer.ReadImage`. A public API analyzer package is out of scope (a follow-up, with #27).
+- **K18, Low (critic).** `PixelLayout` may gain members: the docs say callers must handle
+  unknown values.
+- **Rejected, critic C2:** a `ReadImage<TState, TResult>` overload and a void form. `TState`
+  cannot be a `Span<byte>` on net8.0 either, so it does not solve writing into a caller's
+  span; both can be added later without a break.
+- **Rejected, critic C9:** renaming `PixelLayout` or `GetDisplayLayout`. The issue's names
+  stay; the docs define the layout as what `GetDisplayLayout` returns.
+- **Noted, pragmatic P5:** Avalonia wants 32-bit pixels; a sample belongs in #26.
+
+Positions on the open questions: all three voices agree on 2a, 3a, 4a and on level complet.
+On question 1 they split: skeptic and pragmatic (a), critic (b), because once
+`GetDisplayLayout(RGBA8)` has returned `Rgb24`, changing it to `Rgba32` later changes behaviour
+for existing callers. The orchestrator now recommends (b), see below.
+
+New questions:
+
+6. **The public `PixelConversion.DemosaicBayer8`.** Pragmatic and critic: it duplicates the
+   public `ImageHelper.DemosaicBayer8`, which stays after #26, allocates, cannot take
+   padding, and `ToRgb24` already demosaics. (a) Drop it from the public surface: the kernel
+   is internal and `ImageHelper.DemosaicBayer8` calls it (AC-5 unchanged in substance).
+   (b) Keep it as the issue lists it. Recommendation: (a).
+7. **Return type of the conversions** (critic, High). Changing `void` to `int` later breaks
+   binary compatibility. (a) `ToGray8` / `ToRgb24` (and `ToRgba32`) return the number of
+   bytes written. (b) `void`, as the issue. Recommendation: (a). A separate length helper is
+   not added: the docs give the sizes.
+8. **Question 1, revised recommendation: (b).** `PixelLayout.Rgba32`, `ToRgba32` (RGBA8
+   copies, BGRA8 swaps R and B); `GetDisplayLayout` returns `Rgba32` for RGBA8 and BGRA8;
+   `ToRgb24` also accepts the `Rgba32` layout and drops alpha. The seam then covers every
+   pixel `SaveToPng` writes, and #25 keeps `SaveToPng`'s RGBA output through the public seam.
+
+## Plan (to be refined by the blueprint)
+
+1. Red: `ImageViewTests` (constructor, stride, rows, data), `PixelConversionTests`
+   (expected bytes per format, with padding, unsupported formats, destination checks),
+   `ReadImageTests` (AC-1 hold with `GObjectReleaseProbe`, AC-2 failures, a Fake camera frame
+   read through the view equal to `CopyData`). Commit `test(stream): …`.
+2. Green: `Imaging/ImageView.cs`, `Imaging/PixelLayout.cs`, `Imaging/PixelConversion.cs`,
+   `Buffer.ReadImage`. Commit `feat(stream): …`.
+3. `ImageHelper` on the seam (`refactor(utilities): …`); existing export tests unchanged.
+4. Docs: XML docs, CHANGELOG, `CLAUDE.md` tree.
+5. Whole suite, net8.0 and net10.0.
+6. Reviews: OCR, `ecc:csharp-reviewer`, silent failure hunter, test analyst; red team.
+7. Devil's advocate, CI green, merge `--no-ff` with `Closes #24`.
