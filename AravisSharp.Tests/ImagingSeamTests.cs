@@ -1,0 +1,150 @@
+using System.Reflection;
+using System.Xml.Linq;
+using AravisSharp.Imaging;
+using AravisSharp.Native;
+using AravisSharp.Utilities;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.PixelFormats;
+
+namespace AravisSharp.Tests;
+
+/// <summary>
+/// Issue #24: <see cref="ImageHelper"/> on the seam (AC-6, K9, K13) and the documentation of
+/// the new public surface (AC-7, K17). The fake camera has no RGBA8 or BGRA8 (aravis/src/
+/// arv-fake-camera.xml), so the PNG of those formats is written from a managed view through
+/// the same path <see cref="ImageHelper.SaveToPng(Buffer, string)"/> takes once it holds the
+/// buffer.
+/// </summary>
+public class ImagingSeamTests
+{
+    #region PNG keeps the alpha channel of RGBA8 and BGRA8 (K9)
+
+    [Theory]
+    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_RGBA_8_PACKED, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 })]
+    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_BGRA_8_PACKED, new byte[] { 3, 2, 1, 4, 7, 6, 5, 8, 11, 10, 9, 12, 15, 14, 13, 16 })]
+    public void SaveToPng_Rgba8AndBgra8_WriteRgbWithAlpha(uint pixelFormat, byte[] expectedRgba)
+    {
+        // 2 x 2 with 3 bytes of row padding (0xEE), which must not reach the file.
+        var data = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 0xEE, 0xEE, 0xEE, 9, 10, 11, 12, 13, 14, 15, 16 };
+        string png = Path.Combine(Path.GetTempPath(), $"aravis_rgba_{Guid.NewGuid():N}.png");
+        try
+        {
+            ImageHelper.SaveToPng(new ImageView(data, 2, 2, 11, pixelFormat), png);
+
+            using var image = Image.Load(png);
+            Assert.Equal(PngColorType.RgbWithAlpha, image.Metadata.GetPngMetadata().ColorType);
+            var rgba = Assert.IsType<Image<Rgba32>>(image);
+            var actual = new byte[16];
+            rgba.CopyPixelDataTo(actual);
+            Assert.Equal(expectedRgba, actual);
+        }
+        finally
+        {
+            File.Delete(png);
+        }
+    }
+
+    [Theory]
+    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8, PngColorType.Grayscale)]
+    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_BGR_8_PACKED, PngColorType.Rgb)]
+    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_RG_8, PngColorType.Rgb)]
+    public void SaveToPng_OtherLayouts_KeepTheirColourType(uint pixelFormat, PngColorType expected)
+    {
+        var data = new byte[64];
+        int bytesPerPixel = ImageHelper.GetBytesPerPixel(pixelFormat);
+        string png = Path.Combine(Path.GetTempPath(), $"aravis_layout_{Guid.NewGuid():N}.png");
+        try
+        {
+            ImageHelper.SaveToPng(new ImageView(data, 2, 2, 2 * bytesPerPixel, pixelFormat), png);
+            using var image = Image.Load(png);
+            Assert.Equal(expected, image.Metadata.GetPngMetadata().ColorType);
+        }
+        finally
+        {
+            File.Delete(png);
+        }
+    }
+
+    #endregion
+
+    #region ImageHelper reads through the seam (AC-6)
+
+    [Fact]
+    public void ImageHelper_HasNoPixelCodeOfItsOwnLeft()
+    {
+        var privateMethods = typeof(ImageHelper).GetMethods(BindingFlags.NonPublic | BindingFlags.Static).Select(m => m.Name).ToList();
+        Assert.DoesNotContain("GetPackedPixels", privateMethods);
+        Assert.DoesNotContain("DecodeImage", privateMethods);
+        Assert.DoesNotContain("BayerChannel", privateMethods);
+    }
+
+    #endregion
+
+    #region Documentation of the public surface (AC-7, K17)
+
+    [Fact]
+    public void EveryPublicMemberOfTheSeam_HasADocumentedSummary()
+    {
+        var assembly = typeof(ImageView).Assembly;
+        string xmlPath = Path.ChangeExtension(assembly.Location, ".xml");
+        Assert.True(File.Exists(xmlPath), $"No XML documentation next to {assembly.Location}: GenerateDocumentationFile is off?");
+
+        var summaries = XDocument.Load(xmlPath).Descendants("member")
+            .ToDictionary(m => (string)m.Attribute("name")!, m => m, StringComparer.Ordinal);
+
+        var missing = new List<string>();
+        void Require(string prefix)
+        {
+            var entry = summaries.FirstOrDefault(p => p.Key == prefix || p.Key.StartsWith(prefix + "(", StringComparison.Ordinal)).Value;
+            if (entry is null || string.IsNullOrWhiteSpace(entry.Element("summary")?.Value))
+                missing.Add(prefix);
+        }
+
+        var types = assembly.GetExportedTypes().Where(t => t.Namespace == "AravisSharp.Imaging").ToList();
+        Assert.Contains(typeof(ImageView), types);
+        Assert.Contains(typeof(PixelConversion), types);
+        Assert.Contains(typeof(PixelLayout), types);
+        Assert.Contains(typeof(ImageViewReader<>), types);
+
+        foreach (var type in types)
+        {
+            string typeId = type.FullName!.Replace('+', '.');
+            Require("T:" + typeId);
+            if (typeof(Delegate).IsAssignableFrom(type))
+                continue; // Invoke & co. are generated by the compiler
+
+            const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            foreach (var member in type.GetMembers(declared))
+            {
+                switch (member)
+                {
+                    case ConstructorInfo:
+                        Require($"M:{typeId}.#ctor");
+                        break;
+                    case MethodInfo method when !method.IsSpecialName:
+                        Require($"M:{typeId}.{method.Name}");
+                        break;
+                    case PropertyInfo property:
+                        Require($"P:{typeId}.{property.Name}");
+                        break;
+                    case FieldInfo field when !field.IsSpecialName:
+                        Require($"F:{typeId}.{field.Name}");
+                        break;
+                }
+            }
+        }
+
+        Require("M:AravisSharp.Buffer.ReadImage``1");
+        Assert.True(missing.Count == 0, "Undocumented public members:" + Environment.NewLine + string.Join(Environment.NewLine, missing));
+
+        // ReadImage: its exceptions, and the push caveat of CopyData.
+        var readImage = summaries.Single(p => p.Key.StartsWith("M:AravisSharp.Buffer.ReadImage``1(", StringComparison.Ordinal)).Value;
+        var exceptions = readImage.Elements("exception").Select(e => (string)e.Attribute("cref")!).ToList();
+        foreach (var exception in new[] { "ArgumentNullException", "ObjectDisposedException", "InvalidOperationException", "NotSupportedException" })
+            Assert.Contains($"T:System.{exception}", exceptions);
+        Assert.Contains("push", readImage.Element("remarks")?.Value ?? "", StringComparison.OrdinalIgnoreCase);
+    }
+
+    #endregion
+}

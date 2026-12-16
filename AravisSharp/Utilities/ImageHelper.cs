@@ -94,6 +94,8 @@ public static class ImageHelper
         image.SaveAsJpeg(filename, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = quality });
     }
 
+    internal static void SaveToPng(ImageView view, string filename) => throw new NotImplementedException();
+
     private static void EnsureSuccess(AravisSharp.Buffer buffer)
     {
         if (buffer.Status != ArvBufferStatus.Success)
