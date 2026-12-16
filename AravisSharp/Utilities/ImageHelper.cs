@@ -1,3 +1,4 @@
+using AravisSharp.Imaging;
 using AravisSharp.Native;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -229,14 +230,8 @@ public static class ImageHelper
     public static byte[] DemosaicBayer8(ReadOnlySpan<byte> data, int width, int height, uint pixelFormat)
     {
         // Position of the red pixel inside the 2x2 Bayer cell
-        (int redX, int redY) = pixelFormat switch
-        {
-            ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_RG_8 => (0, 0),
-            ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_GR_8 => (1, 0),
-            ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_GB_8 => (0, 1),
-            ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_BG_8 => (1, 1),
-            _ => throw new NotSupportedException($"Not an 8-bit Bayer format: {GetPixelFormatName(pixelFormat)}")
-        };
+        if (!PixelConversion.TryGetBayerRed(pixelFormat, out int redX, out int redY))
+            throw new NotSupportedException($"Not an 8-bit Bayer format: {GetPixelFormatName(pixelFormat)}");
 
         if (width <= 0)
             throw new ArgumentOutOfRangeException(nameof(width), width, "Image width must be positive.");
@@ -251,47 +246,9 @@ public static class ImageHelper
         // pixelCount <= data.Length <= int.MaxValue, so every pixel index below fits in int,
         // and so does every RGB index once the array is allocated.
         var rgb = new byte[checked(pixelCount * 3)];
-        Span<int> sum = stackalloc int[3];
-        Span<int> count = stackalloc int[3];
-
-        for (int y = 0; y < height; y++)
-        {
-            for (int x = 0; x < width; x++)
-            {
-                sum.Clear();
-                count.Clear();
-
-                for (int ny = Math.Max(y - 1, 0); ny <= Math.Min(y + 1, height - 1); ny++)
-                {
-                    for (int nx = Math.Max(x - 1, 0); nx <= Math.Min(x + 1, width - 1); nx++)
-                    {
-                        int channel = BayerChannel(nx, ny, redX, redY);
-                        sum[channel] += data[ny * width + nx];
-                        count[channel]++;
-                    }
-                }
-
-                int ownChannel = BayerChannel(x, y, redX, redY);
-                int pixel = y * width + x;
-                int o = pixel * 3;
-                for (int c = 0; c < 3; c++)
-                {
-                    rgb[o + c] = c == ownChannel
-                        ? data[pixel]
-                        : count[c] == 0 ? (byte)0 : (byte)((sum[c] + count[c] / 2) / count[c]);
-                }
-            }
-        }
-
+        // The one demosaic kernel, shared with PixelConversion.ToRgb24: packed rows, stride = width.
+        PixelConversion.DemosaicCore(data, width, height, width, redX, redY, rgb);
         return rgb;
-    }
-
-    /// <summary>0 = red, 1 = green, 2 = blue: the colour the Bayer pixel at (x, y) measures.</summary>
-    private static int BayerChannel(int x, int y, int redX, int redY)
-    {
-        bool redRow = (y & 1) == redY;
-        bool redColumn = (x & 1) == redX;
-        return redRow == redColumn ? (redRow ? 0 : 2) : 1;
     }
 
     /// <summary>
