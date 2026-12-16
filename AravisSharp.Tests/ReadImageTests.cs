@@ -99,19 +99,23 @@ public class ReadImageTests
     {
         var buffer = AcquireFrame();
         long id = GObjectReleaseProbe.Watch(buffer.Handle);
+        var payload = buffer.CopyData();
         var thrown = new ReaderFailure();
         int calls = 0;
+        bool unchanged = false;
 
-        var caught = Assert.Throws<ReaderFailure>(() => buffer.ReadImage<int>(_ =>
+        var caught = Assert.Throws<ReaderFailure>(() => buffer.ReadImage<int>(view =>
         {
             calls++;
             buffer.Dispose();
             Assert.Equal(0, GObjectReleaseProbe.ReleaseCount(id));
+            unchanged = view.Data.SequenceEqual(payload.AsSpan(0, view.Data.Length));
             throw thrown;
         }));
 
         Assert.Same(thrown, caught);
         Assert.Equal(1, calls);
+        Assert.True(unchanged, "the payload changed while the throwing reader held it");
         Assert.Equal(1, GObjectReleaseProbe.ReleaseCount(id));
     }
 

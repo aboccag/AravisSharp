@@ -83,7 +83,7 @@ public class ReadImagePartBoundsRedTeamTests
         });
     }
 
-    [SixtyFourBitFact(Skip = "RT-1: ReadImage trusts part 0's declared size; a GigE multipart part larger than the buffer gives a view past its memory")]
+    [SixtyFourBitFact]
     public void ReadImage_PartSizeLargerThanTheBuffer_DoesNotHandOutMemoryPastIt()
     {
         if (!NativeTestEnvironment.IsAravisAvailable)
@@ -101,7 +101,7 @@ public class ReadImagePartBoundsRedTeamTests
             Assert.IsType<InvalidOperationException>(thrown);
     }
 
-    [SixtyFourBitFact(Skip = "RT-1: ReadImage trusts part 0's size; USB3 GenDC sets it to the whole transfer past a non-zero offset, the view overruns the buffer")]
+    [SixtyFourBitFact]
     public void ReadImage_PartOffsetPlusSizePastTheReceivedData_DoesNotHandOutMemoryPastIt()
     {
         if (!NativeTestEnvironment.IsAravisAvailable)

@@ -400,6 +400,9 @@ public class Buffer : IDisposable
         return read(ImageView.FromPayload(payload, width, height, xPadding, pixelFormat));
     }
 
+    internal static ImageView ViewOfPart(IntPtr part, ulong partSize, IntPtr dataStart, ulong receivedSize,
+        int width, int height, int xPadding, uint pixelFormat) => throw new NotImplementedException();
+
     /// <summary>Reads the data of <see cref="ReadData{TResult}"/>, while the buffer is held.</summary>
     internal delegate TResult DataReader<TResult>(ReadOnlySpan<byte> data);
 
