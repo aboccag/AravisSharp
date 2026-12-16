@@ -27,6 +27,7 @@ The test suite (`AravisSharp.Tests`, pointed at a camera with `ARAVIS_TEST_DEVIC
 | Basler acA1920-40gm | GigE Vision | Windows 11 x64 | All tests pass (0.8.36) |
 | Opto Engineering ITA24-GM-10C | GigE Vision | Windows 11 x64 | All tests pass (0.8.36) |
 | Basler acA2040-90um | USB3 Vision, WinUSB driver | Windows 11 x64 | All tests pass (0.8.36) |
+| Cognex CIC-300 | GigE Vision (PoE) | Linux x64 | All tests pass (0.8.36) |
 | Basler acA720-520um | USB3 Vision | Linux x64, Windows x64 | Used during development |
 
 Any GenICam-compliant GigE Vision or USB3 Vision camera that Aravis supports should work; reports for other models are welcome.
