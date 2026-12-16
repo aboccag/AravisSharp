@@ -106,3 +106,8 @@ Not applied:
 16.12.2026, Debug, Fake camera, system libaravis 0.8.36.
 - Whole suite at `526341f`: net8.0 and net10.0, 496 passed, 0 failed, 19 skipped each.
 - Whole suite after the review fixes: same counts.
+- Hardware, after the review fixes: `ErrorInfoTests` and `HandleLifetimeTests` on the Cognex
+  CIC-300 21398719 (GigE, a Cognex-branded Basler), `ARAVIS_TEST_DEVICE_ID` set: 33 passed,
+  0 failed, 0 skipped on net8.0 and on net10.0.
+- Not checked: the Basler and Opto Engineering cameras, not discovered that day; a real
+  `GError` from the three `Is*`.
