@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using AravisSharp.Imaging;
 using AravisSharp.Native;
 
 namespace AravisSharp;
@@ -334,6 +335,8 @@ public class Buffer : IDisposable
 
         return new ReadOnlySpan<byte>((void*)dataPtr, size);
     }
+
+    public TResult ReadImage<TResult>(ImageViewReader<TResult> read) => throw new NotImplementedException();
 
     /// <summary>Reads the data of <see cref="ReadData{TResult}"/>, while the buffer is held.</summary>
     internal delegate TResult DataReader<TResult>(ReadOnlySpan<byte> data);
