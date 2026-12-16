@@ -262,6 +262,7 @@ public class Buffer : IDisposable
     /// Prefer <see cref="CopyData"/> or <see cref="CopyDataTo"/>, which hold the buffer for the
     /// whole copy.
     /// </para>
+    /// <para>The size is the one Aravis reports as received, which it does not cap by the allocation on GigE multipart (#28).</para>
     /// </remarks>
     public (IntPtr Data, int Size) GetData()
     {
@@ -285,6 +286,7 @@ public class Buffer : IDisposable
     /// meanwhile cannot free the memory being read. Pushing it gives it back to the stream
     /// thread, though, which may start filling it with the next frame while the copy runs:
     /// the copy then holds a mix of two frames. Do not push a buffer that is still being read.
+    /// The size copied is the received size of <see cref="GetData"/>, with its limit (#28).
     /// </remarks>
     public byte[] CopyData() => ReadData(static data => data.ToArray());
 
@@ -361,6 +363,12 @@ public class Buffer : IDisposable
     /// to the stream thread, which may start writing the next frame into it; the view then
     /// shows a mix of two frames. Do not push a buffer that is still being read.
     /// </para>
+    /// <para>
+    /// Residual risk (#28): the view is bounded by the size Aravis reports as received, as
+    /// <see cref="GetData"/> and <see cref="CopyData"/> are. On GigE multipart, Aravis does not
+    /// cap that size by the buffer's allocation, so a faulty device can complete a frame whose
+    /// received size exceeds it, and the view would then extend past the buffer's memory.
+    /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="read"/> is null (checked first).</exception>
     /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
@@ -386,16 +394,11 @@ public class Buffer : IDisposable
         if (AravisNative.arv_buffer_get_n_parts(lease.Handle) == 0)
             throw new InvalidOperationException("The buffer has no image part.");
 
-        // What arv_buffer_part_is_image accepts (arvbuffer.c:36), part 0 a 2D image only:
-        // otherwise the image getters answer 0 with a GLib critical.
+        // Otherwise the image getters answer 0 with a GLib critical.
         var payloadType = AravisNative.arv_buffer_get_payload_type(lease.Handle);
-        if (payloadType is not (ArvBufferPayloadType.Image or ArvBufferPayloadType.ExtendedChunkData
-                                or ArvBufferPayloadType.Multipart or ArvBufferPayloadType.GenDCContainer))
-            throw new InvalidOperationException($"The buffer holds no image: its payload type is {payloadType}.");
-        int partDataType = AravisNative.arv_buffer_get_part_data_type(lease.Handle, 0);
-        if (partDataType != PartDataType2DImage)
-            throw new InvalidOperationException(
-                $"Part 0 of the buffer is not a 2D image: its data type is 0x{partDataType:X4} (ArvBufferPartDataType).");
+        int partDataType = IsImagePayloadType(payloadType) ? AravisNative.arv_buffer_get_part_data_type(lease.Handle, 0) : 0;
+        if (NonImageReason(payloadType, partDataType) is string reason)
+            throw new InvalidOperationException($"The buffer holds no image: {reason}.");
 
         int width = AravisNative.arv_buffer_get_image_width(lease.Handle);
         int height = AravisNative.arv_buffer_get_image_height(lease.Handle);
@@ -411,6 +414,41 @@ public class Buffer : IDisposable
 
     /// <summary><c>ARV_BUFFER_PART_DATA_TYPE_2D_IMAGE</c> (arvbuffer.h:95).</summary>
     private const int PartDataType2DImage = 0x0001;
+
+    /// <summary>
+    /// Why the buffer holds no image that <see cref="ReadImage{TResult}"/> reads, or null: the
+    /// payload type is not one that <c>arv_buffer_part_is_image</c> accepts (arvbuffer.c:36),
+    /// or part 0 is not a 2D image. The one rule of ReadImage and of the exports of
+    /// <c>ImageHelper</c> (spec addendum B). <paramref name="partDataType"/> (part 0's
+    /// <c>ArvBufferPartDataType</c>) is looked at only for an image payload type.
+    /// </summary>
+    private static string? NonImageReason(ArvBufferPayloadType payloadType, int partDataType)
+    {
+        if (!IsImagePayloadType(payloadType))
+            return $"its payload type is {payloadType}";
+        return partDataType == PartDataType2DImage
+            ? null
+            : $"its payload type is {payloadType}, and part 0 is not a 2D image: its data type is 0x{partDataType:X4} (ArvBufferPartDataType)";
+    }
+
+    private static bool IsImagePayloadType(ArvBufferPayloadType payloadType) =>
+        payloadType is ArvBufferPayloadType.Image or ArvBufferPayloadType.ExtendedChunkData
+                    or ArvBufferPayloadType.Multipart or ArvBufferPayloadType.GenDCContainer;
+
+    /// <summary>
+    /// For the exports of <c>ImageHelper</c>, before they read the pixel format: why the buffer
+    /// holds no image (see <see cref="NonImageReason"/>), or null. A buffer with no part is
+    /// left to <see cref="ReadImage{TResult}"/>, which refuses it.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
+    internal string? DescribeNonImage()
+    {
+        using var lease = AcquireHandle();
+        if (AravisNative.arv_buffer_get_n_parts(lease.Handle) == 0)
+            return null;
+        var payloadType = AravisNative.arv_buffer_get_payload_type(lease.Handle);
+        return NonImageReason(payloadType, AravisNative.arv_buffer_get_part_data_type(lease.Handle, 0));
+    }
 
     /// <summary>
     /// The view of part 0 that <see cref="ReadImage{TResult}"/> hands out, from what Aravis
@@ -435,6 +473,9 @@ public class Buffer : IDisposable
             throw new InvalidOperationException(
                 $"Part 0 of the buffer lies outside its data: offset {(long)(at - first)}, {receivedSize} bytes received.");
 
+        // The received size is all there is to bound by: Aravis does not cap received_size by
+        // the allocation (GigE multipart counts repeated blocks, arvgvstream.c:613-622) and has
+        // no public allocated-size getter. A residual risk, tracked by #28 (spec addendum B).
         ulong available = receivedSize - (at - first);
         // A whole image never exceeds int.MaxValue bytes (FromPayload checks it): a larger part
         // is read as its first int.MaxValue bytes.
