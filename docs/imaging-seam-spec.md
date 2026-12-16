@@ -375,6 +375,22 @@ check with `ARAVIS_SOURCE_DIR`: green, `arv_buffer_get_part_data_type` included.
 Part 0 must be exactly `ARV_BUFFER_PART_DATA_TYPE_2D_IMAGE`: the planar and 3D types that
 `arv_buffer_part_is_image` also accepts are refused (decision of the round).
 
+### Fix round 2 (red team pass 2, addendum B)
+
+Whole suite after the round: net8.0 and net10.0 each 660 passed, 20 skipped (RT-2 is the new
+skip), 0 failed. No P/Invoke changed.
+
+| Item | Proven by |
+|---|---|
+| RT-3: exports throw `NotSupportedException` naming the payload type, before the pixel format | `RedTeam.ExportCheckOrderRedTeamTests` (png, jpeg, pgm), unskipped and aligned with addendum B (the one red-team assertion changed, by the decider): red before the fix (messages named pixel format 0); it also requires that no GLib critical is logged during the export (default-domain capture, shown in the same test to see the pixel format getter's critical) and that no file is written. One rule (`Buffer.NonImageReason`) for `ReadImage` and the exports. |
+| RT-2: residual risk, open | `RedTeam.ReadImageReceivedSizeRedTeamTests` stays skipped, reason citing #28; run unskipped after the refactor below, it still fails ("the view extends 48 bytes past the buffer's allocation"). Documented in `ReadImage`, `GetData`, `CopyData`, at the bound in `ViewOfPart`, and in the CHANGELOG. |
+| R3: padding through `ReadImage` | `ReadImageRefusalTests.ReadImage_RowPaddingOfTheBuffer_IsTheViewsStrideMinusItsRowLength` (forged padded buffer); fails when `ReadImage` passes 0 instead of the padding (mutant run). |
+| RedTeam tests on `ForgedBuffer` | RT-1 and RT-2 tests forge through `ForgedBuffer` (now with part offset, received size, padding, and the checks of `arv_buffer_get_image_data` / `arv_buffer_get_data` the RT-1 forge made); assertions unchanged; RT-1 tests pass, RT-2 still fails unskipped. |
+
+Set aside (Low): a buffer with no part reaches the exports' pixel format getter (a GLib
+critical) before `ReadImage` refuses it; `Buffer(int)` allocates one part, and no stream was
+seen to deliver a successful buffer with none.
+
 NON VÉRIFIÉ:
 - Row padding and multipart / chunk payloads on a real `Buffer` (K1): the fake camera never
   pads and sends single-part images; padding is proven on managed views only, part 0 by

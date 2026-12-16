@@ -394,7 +394,8 @@ public class Buffer : IDisposable
         if (AravisNative.arv_buffer_get_n_parts(lease.Handle) == 0)
             throw new InvalidOperationException("The buffer has no image part.");
 
-        // Otherwise the image getters answer 0 with a GLib critical.
+        // A buffer that holds no image is refused first: on it the image getters answer 0 with
+        // a GLib critical (arv_buffer_part_is_image, arvbuffer.c:36).
         var payloadType = AravisNative.arv_buffer_get_payload_type(lease.Handle);
         int partDataType = IsImagePayloadType(payloadType) ? AravisNative.arv_buffer_get_part_data_type(lease.Handle, 0) : 0;
         if (NonImageReason(payloadType, partDataType) is string reason)
