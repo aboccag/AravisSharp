@@ -7,7 +7,7 @@ at `fbc62eb`, before any change. `NON VÉRIFIÉ` marks what was not checked.
 
 - `GenICamNode.IsAvailable`, `IsImplemented`, `IsLocked` and `GetValueAsString`
   (`AravisSharp/GenICam/GenICamNode.cs:60-114`) pass a `GError` pointer to Aravis and then
-  only clear it (`GLibNative.ClearError`): a native error becomes `false` or `null`.
+  only clear it (`GLibNative.ClearError`): a native error becomes `false`, `null`, or for `GetValueAsString` on an integer, float or boolean node a meaningless string that Aravis still formats (`arvgcfeaturenode.c:543-555`).
   `SetValueFromString` on the same class throws through `AravisException.TakeGError`
   (`:116-132`), with the domain and code that #10 added.
 - **No user of the library can reach these members.** The constructor of `GenICamNode` is
@@ -75,3 +75,34 @@ reachability of `GenICamNode` is issue #22.
 5. Hardware: `ErrorInfoTests` and `HandleLifetimeTests` on one real camera (the node
    accessors on real GenICam data).
 6. Merge `--no-ff` with `Closes #20`.
+
+## Reviews
+
+16.12.2026, on `526341f` (rebased on `a74687e`). OCR (delegation mode, range `a74687e..HEAD`;
+retained `GenICamNode.cs` and `ErrorInfoTests.cs`, excluded `CHANGELOG.md` and this spec,
+read by hand) and `ecc:csharp-reviewer`: no Critical or High finding. Both checked that each
+`GError` is freed exactly once and that the new test is red on the base code.
+
+Applied:
+- Medium (C#): `AravisSharp.Tests/README.md` did not list the two new tests (20 and 407).
+- Low (OCR, C#): the accessors relied on locals being zeroed (`out IntPtr error`) and had no
+  `finally`. They now set `IntPtr error = IntPtr.Zero` and free it in a `finally`, like
+  `Camera` and `Device`; the check is named `CheckError`, as there.
+- Low (C#): on a failed read of an integer, float or boolean node, Aravis 0.8.36 sets the
+  `GError` and still returns a formatted string (`arvgcfeaturenode.c:543-555`): the old code
+  returned a meaningless value, not only `null`. Changelog and problem statement corrected;
+  `<returns>` of `GetValueAsString` added.
+
+Not applied:
+- Low (OCR): the test pins code 11 (`ARV_GC_ERROR_SET_FROM_STRING_UNDEFINED`), the code Aravis
+  0.8.36 uses for the getter too. AC-2 asks for the exact code; re-check on an Aravis upgrade.
+- Low (OCR, C#): no error-path test of the three `Is*`; the Fake camera has no `pIs*`
+  condition, so they return their constant early. Accepted at gate 1 (1a).
+- Low (C#): `CheckError` now exists in `Camera`, `Device` and `GenICamNode` with the same body.
+  Moving it to `AravisException` is a refactoring outside #20.
+
+## Verification
+
+16.12.2026, Debug, Fake camera, system libaravis 0.8.36.
+- Whole suite at `526341f`: net8.0 and net10.0, 496 passed, 0 failed, 19 skipped each.
+- Whole suite after the review fixes: same counts.

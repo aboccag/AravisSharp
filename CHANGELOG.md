@@ -142,9 +142,10 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   and returned 0, or did nothing for the setter (#19).
 - `GenICamNode.IsAvailable`, `IsImplemented`, `IsLocked` and `GetValueAsString` throw
   `AravisException`, with the domain and code of the native error, instead of dropping the
-  `GError` and returning `false` or `null`; `GetValueAsString` on a command feature now
-  throws. No public member returns a `GenICamNode` in v0.8.36, so no caller is affected
-  (#20).
+  `GError` and returning `false`, `null` or a meaningless value (for a failed read of an
+  integer, float or boolean node, Aravis still formats a string); `GetValueAsString` on a
+  command feature now throws. No public member returns a `GenICamNode` in v0.8.36, so no
+  caller is affected (#20).
 - The XML documentation of `Stream.SetSocketBufferSize` and `Stream.ConfigureGigEDefaults`
   states that Linux silently caps the socket buffer at `net.core.rmem_max` (#10).
 - `NodeMap.GetNode` returns `null` for a node the device does not have, checked through
