@@ -296,6 +296,24 @@ public static class PixelConversion
 AC-4 for RGBA8 and BGRA8: `ToRgba32` equals, byte for byte, the RGBA pixels `SaveToPng` writes
 today, and `ToRgb24` their R, G, B channels.
 
+## Addendum B: red team pass 2 decisions (2026-12-16, alex)
+
+- **RT-2, residual risk, not fixed in #24.** On GigE multipart, Aravis adds every block to
+  `received_size`, repeated blocks included, after checking each block against the
+  allocation only (`aravis/src/arvgvstream.c:613-622`). A faulty device can therefore complete
+  a `Success` frame whose received size exceeds the allocation, and `ReadImage`, like
+  `GetData`, `CopyData` and `SaveToRawFile` before #24, would read past the buffer. Aravis has
+  no public allocated-size getter. Not a regression of #24: it is recorded here and in the
+  docs of `ReadImage` as a residual risk, the RT-2 test stays skipped with the follow-up
+  issue in its reason, and a follow-up issue tracks it. Reporting it to Aravis upstream is
+  alex's decision.
+- **RT-3, the exports keep `NotSupportedException`.** AC-6 stands: on a buffer whose payload
+  is not an image (JPEG, chunk-only…), `SaveToPng`, `SaveToJpeg` and `SaveToPgm` throw
+  `NotSupportedException`, as before #24. They now check the payload type (and part 0's data
+  type) before reading the pixel format, so no GLib critical is logged, and the message names
+  the payload type. `ReadImage` keeps `InvalidOperationException`. The RT-3 test is aligned
+  with this decision; the docs and the CHANGELOG say which method throws which.
+
 ## Plan (to be refined by the blueprint)
 
 1. Red: `ImageViewTests` (constructor, stride, rows, data), `PixelConversionTests`
