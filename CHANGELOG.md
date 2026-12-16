@@ -36,6 +36,13 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 
 ### Changed
 - The Aravis bundled with the application is loaded before a system one.
+- `ImageHelper.SaveToPgm` creates its file only once the buffer's image has been checked: a
+  refused buffer (short, not an image) leaves no file, where it used to leave an empty or
+  header-only one (#24).
+- `Buffer.ReadImage` and the PGM, PNG and JPEG exports need libaravis 0.8.25 or later
+  (`arv_buffer_get_image_data`; `arv_buffer_get_n_parts` and
+  `arv_buffer_get_part_data_type` date from 0.8.23). The package bundles 0.8.36; an
+  application on an older system Aravis gets `EntryPointNotFoundException` there (#24).
 - Linux natives are built on Ubuntu 20.04 with libxml2 linked in statically; only
   `libaravis-0.8.so.0` ships, GLib and libusb come from the distribution.
 - win-x64 natives are built with MSYS2 UCRT64 and need the Universal C Runtime (Windows 10
@@ -164,6 +171,11 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   used to read the wrong bytes. A buffer with no part is refused. They also read the
   width, height, pixel format and row padding while holding the buffer, together with the
   pixels (#24).
+- The exports read part 0 only up to the data the buffer received: Aravis does not bound a
+  part's declared size by the buffer (GigE multipart leaders, USB3 GenDC), and a part that
+  does not lie in the received data is refused. Buffers whose payload is not an image, or
+  whose part 0 is not a 2D image, throw `InvalidOperationException` naming the type instead
+  of reading pixel format 0 (#24).
 
 ## [0.8.36] - 2026-08-21
 

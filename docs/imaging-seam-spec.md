@@ -331,9 +331,31 @@ included, no problem.
 | K9 | `ImagingSeamTests.SaveToPng_Rgba8AndBgra8_WriteRgbWithAlpha` (through the internal `ImageHelper.SaveToPng(ImageView, string)`, the path a held buffer takes). |
 | K10 | `ImageViewTests.ImageView_IsByRefLike_AndExposesNoPointer`. |
 
-Behaviour note: `SaveToPgm` now writes its header inside `ReadImage`, from the view, so that
-the sizes are read under the same hold as the rows (K12); when the buffer holds less than a
-whole image the file it leaves is empty rather than header-only.
+Behaviour note: `SaveToPgm` writes its header inside `ReadImage`, from the view, so that
+the sizes are read under the same hold as the rows (K12), and since fix round 1 it creates
+the file there too: a refused buffer leaves no file.
+
+### Fix round 1 (red team RT-1 and reviews)
+
+Whole suite after the round: net8.0 and net10.0 each 656 passed, 19 skipped, 0 failed. Header
+check with `ARAVIS_SOURCE_DIR`: green, `arv_buffer_get_part_data_type` included.
+
+| Finding | Proven by |
+|---|---|
+| RT-1: part 0 bounded by the received data | `RedTeam.ReadImagePartBoundsRedTeamTests` (both, unskipped, unchanged), `ReadImageBoundsTests` (`Buffer.ViewOfPart` on pinned managed memory: both RT-1 shapes, part outside the data, null part, part at the end, received size below the allocation). |
+| Non-image payload or part 0 not a 2D image | `ReadImageRefusalTests.ReadImage_PayloadNotAnImage_*`, `*_PartZeroNotA2DImage_*`, `*_ImagePayloadTypes_AreAccepted` (forged buffers, `ForgedBuffer`, 0.8.36 LP64 layout checked before writing). |
+| Padding passed through to the stride | `ReadImageBoundsTests.ViewOfPart_PassesThePaddingThroughToTheStride`; fails with `xPadding` replaced by 0 (mutant run). |
+| FromPayload messages | `ImageViewTests.FromPayload_BadGeometry_NamesWhatIsWrong`, `FromPayload_StrideAboveIntMaxValue_*`. |
+| `int.MaxValue` stride | `Constructor_StrideOfIntMaxValue_IsAccepted` fails with `>=`; `FromPayload_StrideAboveIntMaxValue_ThrowsExactlyInvalidOperation_*` fails with the check dropped (both mutants run). |
+| K5 by behaviour | `ReadImageRefusalTests.ReadImage_WhileAnotherThreadDisposes_*`: 4 readers, 5 rounds, only `ObjectDisposedException` after `Dispose()`, released once, no callback on a released buffer. |
+| Pushed back to the stream | `ReadImage_BufferPushedBackToTheStream_*`. |
+| SaveToPgm leaves no file | `SaveToPgm_ShortBuffer_LeavesNoFile` (red before the fix), `SaveToPgm_BufferNotFilled_LeavesNoFile`. |
+| K4 length before overlap; overlap past the whole image | `PixelConversionTests.DestinationTooShortAndOverlapping_ReportsTheLengthFirst`, `Conversions_DestinationOverlappingOnlyBytesPastTheWholeImage_IsAccepted`. |
+| Docs of exceptions, lifetime, limits | `ImagingSeamTests.EveryPublicMemberOfTheSeam_HasADocumentedSummary`. |
+| AC-1 throw path, payload unchanged | `ReadImageTests.ReadImage_ReaderThrows_PropagatesTheException_AndReleasesTheBufferOnce`. |
+
+Part 0 must be exactly `ARV_BUFFER_PART_DATA_TYPE_2D_IMAGE`: the planar and 3D types that
+`arv_buffer_part_is_image` also accepts are refused (decision of the round).
 
 NON VÉRIFIÉ:
 - Row padding and multipart / chunk payloads on a real `Buffer` (K1): the fake camera never
@@ -343,5 +365,10 @@ NON VÉRIFIÉ:
 - Real hardware: no `ARAVIS_TEST_DEVICE_ID` set; the `ReadImageTests` comparison with
   `CopyData` assumes part 0 starts the payload, true on the fake camera.
 - RGBA8 / BGRA8 from a camera: driven through a synthetic view (the fake camera has neither).
-- CI's system Aravis exporting `arv_buffer_get_image_data` (0.8.25+) and
-  `arv_buffer_get_n_parts` (0.8.23+): checked locally on 0.8.36 only.
+- CI's system Aravis exporting `arv_buffer_get_image_data` (0.8.25+),
+  `arv_buffer_get_n_parts` and `arv_buffer_get_part_data_type` (0.8.23+): checked locally
+  on 0.8.36 only.
+- RT-1 and the payload-type refusals on real GigE multipart or USB3 GenDC frames: shown on
+  forged buffers and managed memory only. The forged layout is that of 0.8.36 on LP64.
+- K5 test: the release probe can only count a release after it happened, so a callback on a
+  released buffer is detected only if the release lands before the callback's check.
