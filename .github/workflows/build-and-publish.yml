@@ -227,12 +227,32 @@ jobs:
           dotnet test AravisSharp.Tests/ -c Release \
             --logger "console;verbosity=normal"
 
+  # The samples (ImageSharp JPEG, OpenCvSharp Mat, ...) live only in AravisSharp.Examples, which
+  # no other job compiles. Debug, because ImageSharp 3.2 fails a Release build without a Six
+  # Labors license key (its Debug build only warns). pack needs this job: no release is cut from
+  # a tree whose samples do not compile.
+  build-examples:
+    name: Build examples (Debug)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Build AravisSharp.Examples (net8.0, net10.0)
+        run: dotnet build AravisSharp.Examples/ -c Debug
+
   # ─────────────────────────────────────────────────────────────────────────
   # 3. Assemble the all-in-one NuGet package
   # ─────────────────────────────────────────────────────────────────────────
   pack:
     name: Pack NuGet
-    needs: [build-native, build-native-linux, test-dotnet]
+    needs: [build-native, build-native-linux, test-dotnet, build-examples]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -342,6 +362,13 @@ jobs:
             -p:BuildInParallel=false \
             -o _packages/
 
+      # What consumers restore is the .nuspec, not the csproj: it must declare no dependency (#27).
+      - name: Check the package declares no NuGet dependency
+        run: |
+          shopt -s nullglob
+          nupkgs=(_packages/AravisSharp.*.nupkg)
+          .github/scripts/verify-package-dependencies.sh "${nupkgs[@]}"
+
       - name: Upload NuGet artifact
         uses: actions/upload-artifact@v7
         with:
@@ -418,6 +445,16 @@ jobs:
           for tfm in net8.0 net10.0; do
             dotnet run --project .github/package-smoke -c Release -f "$tfm" \
               -p:AravisSharpVersion=${{ needs.pack.outputs.version }}
+          done
+
+      # The smoke app references AravisSharp only: any other package in its deps.json came in
+      # through AravisSharp (#27).
+      - name: Check AravisSharp brings no other package
+        run: |
+          for tfm in net8.0 net10.0; do
+            .github/scripts/verify-smoke-deps.sh \
+              ".github/package-smoke/bin/Release/$tfm/PackageSmoke.deps.json" \
+              "${{ needs.pack.outputs.version }}"
           done
 
   # The runners above are Ubuntu 22.04. Check the two ends of the supported range in bare
