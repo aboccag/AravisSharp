@@ -35,12 +35,17 @@ internal static class ForgedBuffer
     /// <paramref name="receivedSize"/> (the allocation when negative). With
     /// <paramref name="noPart"/>, the part count is then set to 0, after every check: the parts
     /// array stays allocated, and the finalizer frees it as usual (arv_buffer_finalize).
+    /// With <paramref name="allocatedByTheBinding"/> false, the native buffer is allocated with
+    /// <c>arv_buffer_new_allocate</c> directly and wrapped by <c>Buffer.FromOwnedHandle</c>, as
+    /// a buffer the binding did not allocate would be (#28).
     /// </summary>
     public static AravisBuffer Create(int allocated, int width, int height, uint pixelFormat = ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8,
         int payloadType = Image, int partDataType = Part2DImage, long partSize = -1, long partOffset = 0,
-        long receivedSize = -1, int xPadding = 0, bool noPart = false)
+        long receivedSize = -1, int xPadding = 0, bool noPart = false, bool allocatedByTheBinding = true)
     {
-        var buffer = new AravisBuffer(allocated);
+        var buffer = allocatedByTheBinding
+            ? new AravisBuffer(allocated)
+            : AravisBuffer.FromOwnedHandle(NativeAllocation(allocated));
         try
         {
             IntPtr handle = buffer.Handle;
@@ -79,9 +84,10 @@ internal static class ForgedBuffer
                 Assert.Equal(data + (nint)partOffset, image);
                 Assert.Equal((ulong)(partSize < 0 ? allocated : partSize), size.ToUInt64());
             }
-            var (start, received) = buffer.GetData();
+            // Read natively: the accessors of Buffer refuse a received size past the allocation (#28).
+            IntPtr start = AravisNative.arv_buffer_get_data(handle, out UIntPtr received);
             Assert.Equal(data, start);
-            Assert.Equal(receivedSize < 0 ? allocated : receivedSize, received);
+            Assert.Equal((ulong)(receivedSize < 0 ? allocated : receivedSize), received.ToUInt64());
 
             if (noPart)
             {
@@ -95,5 +101,30 @@ internal static class ForgedBuffer
             buffer.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Sets the received size of <paramref name="buffer"/> (a buffer of <paramref name="allocated"/>
+    /// bytes, whichever wrapper holds it), after checking the allocated size, and checks it reads
+    /// back natively.
+    /// </summary>
+    public static void SetReceivedSize(AravisBuffer buffer, long allocated, long receivedSize)
+    {
+        IntPtr handle = buffer.Handle;
+        IntPtr priv = Marshal.ReadIntPtr(handle, PrivOffset);
+        Assert.Equal(allocated, Marshal.ReadInt64(priv, AllocatedSize));
+
+        Marshal.WriteInt64(priv, ReceivedSize, receivedSize);
+
+        AravisNative.arv_buffer_get_data(handle, out UIntPtr received);
+        Assert.Equal((ulong)receivedSize, received.ToUInt64());
+    }
+
+    /// <summary>A native buffer of <paramref name="allocated"/> bytes the binding did not allocate; the caller owns it.</summary>
+    private static IntPtr NativeAllocation(int allocated)
+    {
+        IntPtr handle = AravisNative.arv_buffer_new_allocate((UIntPtr)(uint)allocated);
+        Assert.NotEqual(IntPtr.Zero, handle);
+        return handle;
     }
 }

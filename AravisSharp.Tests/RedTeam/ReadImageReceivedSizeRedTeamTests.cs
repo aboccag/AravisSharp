@@ -1,3 +1,4 @@
+using AravisSharp.Native;
 using AravisBuffer = AravisSharp.Buffer;
 
 namespace AravisSharp.Tests.RedTeam;
@@ -22,7 +23,7 @@ public class ReadImageReceivedSizeRedTeamTests
 {
     private const int Allocated = 16;
 
-    [SixtyFourBitFact(Skip = "RT-2, residual risk tracked by aboccag/AravisSharp#28 (spec addendum B): ReadImage bounds part 0 by the received size, which Aravis does not bound by the allocation (GigE multipart blocks at one offset are all counted, arvgvstream.c:589-624)")]
+    [SixtyFourBitFact]
     public unsafe void ReadImage_ReceivedSizeLargerThanTheAllocation_DoesNotHandOutMemoryPastIt()
     {
         if (!NativeTestEnvironment.IsAravisAvailable)
@@ -32,8 +33,9 @@ public class ReadImageReceivedSizeRedTeamTests
         // ForgedBuffer checks the allocated size (16) before writing, and the received size after.
         using var buffer = ForgedBuffer.Create(Allocated, width: 8, height: 8, payloadType: ForgedBuffer.Multipart,
             partSize: 64, receivedSize: 64);
-        var (data, received) = buffer.GetData();
-        Assert.Equal(64, received);
+        // Read natively: GetData refuses this buffer since #28 (gate 1, Q3).
+        IntPtr data = AravisNative.arv_buffer_get_data(buffer.Handle, out UIntPtr received);
+        Assert.Equal(64UL, received.ToUInt64());
 
         long pastTheAllocation = 0;
         var thrown = Record.Exception(() => pastTheAllocation = buffer.ReadImage(view =>
