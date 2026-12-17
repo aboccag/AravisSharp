@@ -21,4 +21,18 @@ if [ "$packages" != "$expected" ]; then
     exit 1
 fi
 
-echo "$deps: $expected is the only package"
+# A managed assembly packed inside AravisSharp (lib/, or a RID-specific runtime asset) would not
+# show up as a package above: AravisSharp.dll must be the only managed assembly it brings.
+# Its native libraries (runtimeTargets of assetType "native") are expected.
+assemblies=$(jq -r --arg lib "$expected" '
+    .targets[] | .[$lib] // empty
+    | ((.runtime // {} | keys[]),
+       (.runtimeTargets // {} | to_entries[] | select(.value.assetType != "native") | .key))' "$deps" \
+    | tr -d '\r' | grep -vE '^lib/[^/]+/AravisSharp\.dll$' | sort -u || true)
+if [ -n "$assemblies" ]; then
+    echo "::error::$deps: $expected brings managed assemblies other than AravisSharp.dll:" >&2
+    sed 's/^/  /' <<<"$assemblies" >&2
+    exit 1
+fi
+
+echo "$deps: $expected is the only package, AravisSharp.dll its only managed assembly"

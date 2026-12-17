@@ -30,7 +30,7 @@ if [ -n "$offenders" ]; then
         version=$(sed -nE 's/.*[[:space:]]version="([^"]*)".*/\1/p' <<<"$line")
         echo "::error::  dependency ${id:-?} ${version}" >&2
     done <<<"$offenders"
-    echo "Remove the PackageReference from AravisSharp/AravisSharp.csproj (or mark it PrivateAssets=\"all\" if it is build-time only)." >&2
+    echo "Remove the PackageReference from AravisSharp/AravisSharp.csproj. PrivateAssets=\"all\" only suits an analyzer or build tool: on a runtime dependency it leaves consumers without the assembly." >&2
     exit 1
 fi
 

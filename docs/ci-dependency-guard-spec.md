@@ -62,3 +62,12 @@ Level: standard (CI only, three jobs touched, no critical zone, no library code)
 - 17.12.2026, gate 1, alex: level standard and this spec approved; `build-examples` is in
   `pack`'s `needs` (a sample that does not compile blocks a release). Replaces: a standalone job,
   rejected.
+
+## Addendum A (17.12.2026, after the devil's advocate)
+
+- `verify-smoke-deps.sh` also checks assemblies, as the issue asks: in every target of the
+  smoke app's `deps.json`, AravisSharp's `runtime` assets and its non-native `runtimeTargets`
+  must be `lib/<tfm>/AravisSharp.dll` only. A SixLabors or OpenCvSharp DLL packed inside the
+  AravisSharp package would not show up as a package of its own. Native assets (Aravis and its
+  dependencies) are expected.
+- The nuspec guard's hint no longer suggests `PrivateAssets="all"` for a runtime dependency.
