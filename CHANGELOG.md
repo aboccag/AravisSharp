@@ -42,6 +42,11 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 - `ImageHelper.SaveToPgm` creates its file only once the buffer's image has been checked: a
   refused buffer (short, not an image) leaves no file, where it used to leave an empty or
   header-only one (#24).
+- `ImageHelper.SaveToPng` writes its PNG with an encoder of the binding (`ZLibStream` from
+  the framework, CRC-32 in the binding), no longer with ImageSharp. Accepted formats, colour
+  types (greyscale, RGB, RGB with alpha for RGBA8 and BGRA8), pixels and exceptions are
+  unchanged; the file has no ancillary chunk (ImageSharp wrote `pHYs`) and every row uses
+  filter type None, so a greyscale file can be larger than before (#25).
 - `Buffer.ReadImage` and the PGM, PNG and JPEG exports need libaravis 0.8.25 or later
   (`arv_buffer_get_image_data`; `arv_buffer_get_n_parts` and
   `arv_buffer_get_part_data_type` date from 0.8.23). The package bundles 0.8.36; an

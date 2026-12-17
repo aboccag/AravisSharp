@@ -60,7 +60,7 @@ AravisSharp/
 │   ├── AravisException.cs          # Aravis-specific exceptions
 │   │
 │   └── Utilities/
-│       ├── ImageHelper.cs          # PNG / JPEG (ImageSharp), PGM, raw export
+│       ├── ImageHelper.cs          # PNG (own encoder), JPEG (ImageSharp), PGM, raw export
 │       └── AcquisitionStats.cs     # FPS + throughput monitor
 │
 ├── AravisSharp.Examples/           # Demo console app (not packaged)

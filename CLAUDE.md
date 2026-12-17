@@ -79,9 +79,11 @@ AravisSharp/
 │   ├── ImageView.cs        # ref struct view of one image (Buffer.ReadImage) + ImageViewReader
 │   ├── PixelConversion.cs  # ToGray8 / ToRgb24 / ToRgba32, the one Bayer demosaic kernel
 │   ├── PixelLayout.cs      # Gray8, Rgb24, Rgba32, Unsupported
-│   └── PixelFormatInfo.cs  # PFNC bits per pixel (internal)
+│   ├── PixelFormatInfo.cs  # PFNC bits per pixel (internal)
+│   ├── PngEncoder.cs       # PNG writer of ImageHelper.SaveToPng: grey/RGB/RGBA 8, ZLibStream (internal)
+│   └── Crc32.cs            # CRC-32 of the PNG chunks (internal; System.IO.Hashing is a NuGet package)
 └── Utilities/
-    ├── ImageHelper.cs      # PNG/JPEG (via ImageSharp), raw, and PGM export, through ReadImage
+    ├── ImageHelper.cs      # PNG (PngEncoder), JPEG (via ImageSharp), raw, and PGM export, through ReadImage
     └── AcquisitionStats.cs # Real-time FPS and throughput monitoring
 ```
 

@@ -189,7 +189,7 @@ AravisSharp/
 ├── Device.cs                  # Low-level GenICam device access
 ├── AravisException.cs         # Aravis-specific exceptions
 ├── Utilities/
-│   ├── ImageHelper.cs         # PNG / JPEG (ImageSharp), PGM and raw export
+│   ├── ImageHelper.cs         # PNG (own encoder), JPEG (ImageSharp), PGM and raw export
 │   └── AcquisitionStats.cs    # Real-time FPS & throughput monitor
 AravisSharp.Examples/          # Interactive demo menu (Program.cs + Examples/)
 AravisSharp.Tests/             # xUnit suite, runs against the Aravis fake camera
@@ -236,7 +236,7 @@ Use `v0.8.36.N` for managed binding fixes, bundled dependency updates, or native
 - **Audited native surface** — high-value 0.8.36 calls are hand checked; broad GIR generation is kept out of the public API until regenerated safely
 - **Hand-crafted bindings** — curated, documented, with correct error handling
 - **Zero-copy image access** — `ReadOnlySpan<byte>` via `buffer.GetDataSpan()`
-- **Image export** — PNG / JPEG via SixLabors.ImageSharp, raw / PGM via `ImageHelper`
+- **Image export** — PNG with the binding's own encoder, JPEG via SixLabors.ImageSharp, raw / PGM via `ImageHelper`
 - **Performance monitoring** — `AcquisitionStats` for real-time FPS and throughput
 - **Cross-platform** — single codebase, platform-specific loading at runtime
 

@@ -62,3 +62,7 @@ released together in 0.8.36.1).
 
 None. Filter type 0 on every row is a choice: the files are larger than ImageSharp's adaptive
 filtering would make them (measured and reported), which is acceptable on a diagnostics path.
+
+Measured 17.12.2026 (synthetic 640x480 horizontal gradient with noise of ±4, seed 7, a
+temporary test not committed): Gray8 274,396 bytes against 167,081 with ImageSharp 3.1.12
+(x1.64); Rgb24 274,928 against 289,446 bytes.
