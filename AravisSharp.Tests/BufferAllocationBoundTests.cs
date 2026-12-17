@@ -10,7 +10,9 @@ namespace AravisSharp.Tests;
 /// Aravis does not cap the received size by the allocation (GigE multipart counts repeated
 /// blocks, arvgvstream.c:610-622), so an over-received buffer is refused, and so is a buffer
 /// whose allocated size the binding does not know. Buffers are forged as in
-/// <see cref="ForgedBuffer"/> (0.8.36 layout, LP64); no test reads past an allocation.
+/// <see cref="ForgedBuffer"/> (0.8.36 layout, LP64). With the bound in place no test reads past
+/// an allocation; without it (the red run), the over-received tests read up to 48 bytes of heap
+/// past it.
 /// </summary>
 [Collection("CameraAcquisition")]
 public class BufferAllocationBoundTests
