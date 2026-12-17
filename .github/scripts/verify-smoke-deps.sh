@@ -11,6 +11,7 @@ fi
 deps=$1
 version=$2
 [ -f "$deps" ] || { echo "::error::$deps is missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "::error::jq is required to read $deps" >&2; exit 1; }
 
 packages=$(jq -r '.libraries | to_entries[] | select(.value.type == "package") | .key' "$deps" | tr -d '\r' | sort)
 expected="AravisSharp/$version"

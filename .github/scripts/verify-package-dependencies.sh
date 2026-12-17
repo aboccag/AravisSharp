@@ -21,7 +21,8 @@ fi
 # On one line, so an element split over several lines is still caught.
 nuspec=$(unzip -p "$nupkg" "$nuspec_name" | tr '\r\n' '  ')
 
-offenders=$(grep -oE '<dependency[[:space:]][^>]*>' <<<"$nuspec" || true)
+# Any <dependency> element: with or without attributes, prefixed or not, in any case.
+offenders=$(grep -oiE '<([A-Za-z0-9_]+:)?dependency([[:space:]/>][^>]*)?>' <<<"$nuspec" || true)
 if [ -n "$offenders" ]; then
     echo "::error::$(basename "$nupkg") declares NuGet dependencies; AravisSharp must have none (#26):" >&2
     while IFS= read -r line; do
