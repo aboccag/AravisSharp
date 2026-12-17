@@ -193,6 +193,50 @@ public class PngEncoderTests
     }
 
     [Fact]
+    public void SaveToPng_Rgb8_KeepsChannelOrderAndDropsPadding()
+    {
+        // 2 x 2 RGB8, distinct bytes, 2 bytes of row padding (0xEE) that must not reach the file.
+        var data = new byte[] { 1, 2, 3, 4, 5, 6, 0xEE, 0xEE, 7, 8, 9, 10, 11, 12 };
+        var png = SaveAndRead(new ImageView(data, 2, 2, 8, ArvPixelFormat.ARV_PIXEL_FORMAT_RGB_8_PACKED));
+
+        Assert.Equal(2, png.ColorType);
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }, png.Pixels);
+    }
+
+    [Fact]
+    public void SaveToPng_Mono12_HoldsThePixelConversionGrey()
+    {
+        // 3 x 1 Mono12, little-endian 16-bit samples: 0, 2048 and 4095.
+        var data = new byte[] { 0x00, 0x00, 0x00, 0x08, 0xFF, 0x0F };
+        var view = new ImageView(data, 3, 1, 6, ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_12);
+        var expected = new byte[3];
+        PixelConversion.ToGray8(view, expected);
+
+        var png = SaveAndRead(view);
+
+        Assert.Equal(0, png.ColorType);
+        Assert.Equal(expected, png.Pixels);
+        Assert.Equal(3, expected.Distinct().Count());
+    }
+
+    [NativeFact]
+    public void SaveToPng_BufferNotFilled_ThrowsAndCreatesNoFile()
+    {
+        using var buffer = new AravisSharp.Buffer(1024);
+        AssertRefusedWithoutFile<InvalidOperationException>(path => ImageHelper.SaveToPng(buffer, path));
+    }
+
+    [SixtyFourBitFact]
+    public void SaveToPng_ShortBuffer_ThrowsAndCreatesNoFile()
+    {
+        if (!NativeTestEnvironment.IsAravisAvailable)
+            return;
+        // 16 bytes for an 8 x 8 Mono8 image.
+        using var buffer = ForgedBuffer.Create(16, 8, 8);
+        AssertRefusedWithoutFile<InvalidOperationException>(path => ImageHelper.SaveToPng(buffer, path));
+    }
+
+    [Fact]
     public void SaveToPng_UnsupportedFormat_ThrowsAndCreatesNoFile()
     {
         string png = Path.Combine(Path.GetTempPath(), $"aravis_refused_{Guid.NewGuid():N}.png");
@@ -210,6 +254,34 @@ public class PngEncoderTests
     }
 
     #endregion
+
+    private static TestPngReader.Png SaveAndRead(ImageView view)
+    {
+        string png = Path.Combine(Path.GetTempPath(), $"aravis_png_{Guid.NewGuid():N}.png");
+        try
+        {
+            ImageHelper.SaveToPng(view, png);
+            return TestPngReader.Read(png);
+        }
+        finally
+        {
+            File.Delete(png);
+        }
+    }
+
+    private static void AssertRefusedWithoutFile<TException>(Action<string> save) where TException : Exception
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"aravis_refused_{Guid.NewGuid():N}.png");
+        try
+        {
+            Assert.Throws<TException>(() => save(path));
+            Assert.False(File.Exists(path), "a refused buffer left a file");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 
     private static byte[] Encode(byte[] pixels, int width, int height, PixelLayout layout)
     {
