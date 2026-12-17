@@ -291,8 +291,16 @@ public class Buffer : IDisposable
     /// Prefer <see cref="CopyData"/> or <see cref="CopyDataTo"/>, which hold the buffer for the
     /// whole copy.
     /// </para>
-    /// <para>The size is the one Aravis reports as received, which it does not cap by the allocation on GigE multipart (#28).</para>
+    /// <para>
+    /// The size is the one Aravis reports as received, checked against the size this binding
+    /// allocated for the buffer.
+    /// </para>
     /// </remarks>
+    /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
+    /// <exception cref="InvalidOperationException">The received size exceeds the size the binding
+    /// allocated for the buffer (Aravis does not cap it on GigE multipart), the buffer was not
+    /// allocated by the binding (its allocated size is unknown), or the received size exceeds
+    /// <see cref="int.MaxValue"/> bytes. The message names the sizes; nothing is read.</exception>
     public (IntPtr Data, int Size) GetData()
     {
         using var lease = AcquireHandle();
@@ -316,14 +324,22 @@ public class Buffer : IDisposable
     /// meanwhile cannot free the memory being read. Pushing it gives it back to the stream
     /// thread, though, which may start filling it with the next frame while the copy runs:
     /// the copy then holds a mix of two frames. Do not push a buffer that is still being read.
-    /// The size copied is the received size of <see cref="GetData"/>, with its limit (#28).
+    /// The size copied is the received size of <see cref="GetData"/>, refused as there.
     /// </remarks>
+    /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
+    /// <exception cref="InvalidOperationException">The received size exceeds the size the binding
+    /// allocated for the buffer (Aravis does not cap it on GigE multipart), the buffer was not
+    /// allocated by the binding (its allocated size is unknown), or the received size exceeds
+    /// <see cref="int.MaxValue"/> bytes. The message names the sizes; nothing is read.</exception>
     public byte[] CopyData() => ReadData(static data => data.ToArray());
 
     /// <summary>
     /// Copies the buffer data to a provided span
     /// </summary>
     /// <remarks>Held for the whole copy, with the same limit as <see cref="CopyData"/>: do not push a buffer that is still being read.</remarks>
+    /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
+    /// <exception cref="InvalidOperationException">As <see cref="GetData"/>; <paramref name="destination"/> is left untouched.</exception>
+    /// <exception cref="ArgumentException"><paramref name="destination"/> is shorter than the received data.</exception>
     public unsafe void CopyDataTo(Span<byte> destination)
     {
         // The lease holds the buffer until the copy is done.
@@ -356,6 +372,8 @@ public class Buffer : IDisposable
     /// in a variable (a <c>using</c> declaration) and call <see cref="GC.KeepAlive(object)"/>
     /// on it after the last read, or use <see cref="CopyData"/> / <see cref="CopyDataTo"/>.
     /// </remarks>
+    /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
+    /// <exception cref="InvalidOperationException">As <see cref="GetData"/>.</exception>
     public unsafe ReadOnlySpan<byte> GetDataSpan()
     {
         var (dataPtr, size) = GetData();
@@ -394,17 +412,17 @@ public class Buffer : IDisposable
     /// shows a mix of two frames. Do not push a buffer that is still being read.
     /// </para>
     /// <para>
-    /// Residual risk (#28): the view is bounded by the size Aravis reports as received, as
-    /// <see cref="GetData"/> and <see cref="CopyData"/> are. On GigE multipart, Aravis does not
-    /// cap that size by the buffer's allocation, so a faulty device can complete a frame whose
-    /// received size exceeds it, and the view would then extend past the buffer's memory.
+    /// The view is bounded by the size Aravis reports as received, which is checked first
+    /// against the size this binding allocated for the buffer, as in <see cref="GetData"/>:
+    /// every byte handed out lies inside the allocation.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="read"/> is null (checked first).</exception>
     /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
     /// <exception cref="InvalidOperationException">The buffer status is not <see cref="ArvBufferStatus.Success"/>; the buffer has no part;
     /// its payload type is not an image one (Image, ExtendedChunkData, Multipart, GenDCContainer) or its part 0 is not a 2D image;
-    /// part 0 lies outside the data the buffer received; or its width or height is not positive, its row padding is negative, or its data, bounded by what was received, is shorter than the whole image or larger than <see cref="int.MaxValue"/> bytes.</exception>
+    /// the received size exceeds the size the binding allocated for the buffer, or the buffer was not allocated by the binding
+    /// (the message names the sizes; <paramref name="read"/> is not called); part 0 lies outside the data the buffer received; or its width or height is not positive, its row padding is negative, or its data, bounded by what was received, is shorter than the whole image or larger than <see cref="int.MaxValue"/> bytes.</exception>
     /// <exception cref="NotSupportedException">The pixel format does not have a whole number of bytes per pixel (0 bits, or a packed
     /// format such as Mono12Packed).</exception>
     public unsafe TResult ReadImage<TResult>(ImageViewReader<TResult> read)
