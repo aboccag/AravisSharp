@@ -1,8 +1,5 @@
 using AravisSharp.Imaging;
 using AravisSharp.Native;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
 
 namespace AravisSharp.Utilities;
 
@@ -70,30 +67,10 @@ public static class ImageHelper
         EnsureSuccess(buffer);
         EnsureImage(buffer, "PNG saving");
         var pixelFormat = buffer.PixelFormat;
-        if (!IsImageSharpFormat(pixelFormat))
+        if (!IsPngFormat(pixelFormat))
             throw new NotSupportedException($"PNG saving not supported for pixel format: {GetPixelFormatName(pixelFormat)} (0x{pixelFormat:X8})");
 
-        Encode(buffer.ReadImage(Pack), filename, jpegQuality: null);
-    }
-
-    /// <summary>
-    /// Saves a buffer to a JPEG file. Accepted pixel formats: Mono8, RGB8, and the 8-bit Bayer
-    /// formats BayerRG8, BayerGR8, BayerGB8 and BayerBG8, which are demosaiced bilinearly to
-    /// RGB (see <see cref="DemosaicBayer8"/>; a diagnostics path with no performance budget).
-    /// </summary>
-    /// <exception cref="InvalidOperationException">The buffer status is not success, its image lies outside its data, or it holds less than a whole image.</exception>
-    /// <exception cref="NotSupportedException">Any other pixel format, or a buffer that holds no image (it has no part, its payload type is not an image one, or its part 0 is not a 2D image); <see cref="AravisSharp.Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/> for the latter.</exception>
-    public static void SaveToJpeg(AravisSharp.Buffer buffer, string filename, int quality = 90)
-    {
-        EnsureSuccess(buffer);
-        EnsureImage(buffer, "JPEG saving");
-        var pixelFormat = buffer.PixelFormat;
-        if (pixelFormat != ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8 &&
-            pixelFormat != ArvPixelFormat.ARV_PIXEL_FORMAT_RGB_8_PACKED &&
-            !IsBayerFormat(pixelFormat))
-            throw new NotSupportedException($"JPEG saving not supported for pixel format: {GetPixelFormatName(pixelFormat)}");
-
-        Encode(buffer.ReadImage(Pack), filename, quality);
+        Encode(buffer.ReadImage(Pack), filename);
     }
 
     private static void EnsureSuccess(AravisSharp.Buffer buffer)
@@ -115,7 +92,7 @@ public static class ImageHelper
             throw new NotSupportedException($"{export} not supported for a buffer that holds no image: {reason}.");
     }
 
-    private static bool IsImageSharpFormat(uint pixelFormat)
+    private static bool IsPngFormat(uint pixelFormat)
     {
         return IsMonoFormat(pixelFormat) || IsColorFormat(pixelFormat) || IsBayerFormat(pixelFormat);
     }
@@ -124,7 +101,7 @@ public static class ImageHelper
     /// The PNG of <see cref="SaveToPng(AravisSharp.Buffer, string)"/>, from a view: the path the
     /// buffer's pixels take once they are held, for formats the fake camera cannot produce.
     /// </summary>
-    internal static void SaveToPng(ImageView view, string filename) => Encode(Pack(view), filename, jpegQuality: null);
+    internal static void SaveToPng(ImageView view, string filename) => Encode(Pack(view), filename);
 
     /// <summary>Packed 8-bit pixels in a display layout, copied out of a buffer.</summary>
     private readonly record struct PackedImage(byte[] Pixels, int Width, int Height, PixelLayout Layout);
@@ -156,27 +133,13 @@ public static class ImageHelper
     }
 
     /// <summary>
-    /// Writes packed pixels as a PNG with the binding's own encoder (#25), or as a JPEG when
-    /// <paramref name="jpegQuality"/> is given. The JPEG branch is the only place that calls
-    /// ImageSharp. The file is created only here, once the pixels are packed.
+    /// Writes packed pixels as a PNG with the binding's own encoder (#25). The file is created
+    /// only here, once the pixels are packed.
     /// </summary>
-    private static void Encode(PackedImage packed, string filename, int? jpegQuality)
+    private static void Encode(PackedImage packed, string filename)
     {
-        if (jpegQuality is null)
-        {
-            using var file = File.Create(filename);
-            PngEncoder.Write(file, packed.Pixels, packed.Width, packed.Height, packed.Layout);
-            return;
-        }
-
-        using Image image = packed.Layout switch
-        {
-            PixelLayout.Gray8 => Image.LoadPixelData<L8>(packed.Pixels, packed.Width, packed.Height),
-            PixelLayout.Rgb24 => Image.LoadPixelData<Rgb24>(packed.Pixels, packed.Width, packed.Height),
-            _ => Image.LoadPixelData<Rgba32>(packed.Pixels, packed.Width, packed.Height),
-        };
-
-        image.SaveAsJpeg(filename, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = jpegQuality.Value });
+        using var file = File.Create(filename);
+        PngEncoder.Write(file, packed.Pixels, packed.Width, packed.Height, packed.Layout);
     }
 
     /// <summary>

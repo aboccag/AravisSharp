@@ -4,8 +4,8 @@ namespace AravisSharp.Tests.RedTeam;
 
 /// <summary>
 /// Red team of #24, pass 2 (RT-3), with the expectation set by spec addendum B (alex,
-/// 2026-12-16): on a buffer that holds no image, <see cref="ImageHelper.SaveToPng"/>,
-/// <see cref="ImageHelper.SaveToJpeg"/> and <see cref="ImageHelper.SaveToPgm"/> throw
+/// 2026-12-16): on a buffer that holds no image, <see cref="ImageHelper.SaveToPng"/> and
+/// <see cref="ImageHelper.SaveToPgm"/> throw
 /// <see cref="NotSupportedException"/> naming why (the payload type, part 0's data type, or no
 /// part), write no file, and log no GLib critical: they check before reading the pixel format,
 /// whose getter logs one on such a buffer (arv_buffer_part_is_image, arvbuffer.c:36).
@@ -21,7 +21,8 @@ public class ExportCheckOrderRedTeamTests
         get
         {
             var data = new TheoryData<string, string, string>();
-            foreach (var export in new[] { "png", "jpeg", "pgm" })
+            // JPEG export left the library in #26: it is a sample of AravisSharp.Examples.
+            foreach (var export in new[] { "png", "pgm" })
             {
                 data.Add(export, "jpeg-payload", "Jpeg");
                 data.Add(export, "image-payload-jpeg-part", "0x000B");
@@ -52,7 +53,6 @@ public class ExportCheckOrderRedTeamTests
             Action save = export switch
             {
                 "png" => () => ImageHelper.SaveToPng(buffer, file),
-                "jpeg" => () => ImageHelper.SaveToJpeg(buffer, file),
                 _ => () => ImageHelper.SaveToPgm(buffer, file),
             };
 
