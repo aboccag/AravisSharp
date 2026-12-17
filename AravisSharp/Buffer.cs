@@ -18,6 +18,19 @@ public class Buffer : IDisposable
 {
     private readonly GObjectSafeHandle _safeHandle;
 
+    /// <summary>
+    /// The GObject data key under which <see cref="Buffer(IntPtr)"/> attaches the allocated size
+    /// to the native buffer, as size + 1 so that NULL (0) means unknown (#28): it travels with
+    /// the buffer through a stream and dies with it.
+    /// </summary>
+    private const string AllocatedSizeKey = "aravissharp-allocated-size";
+
+    /// <summary>
+    /// The size the binding allocated for the native buffer, or null when it did not allocate it
+    /// (unknown): the bound of every data accessor (#28). Read once, when the wrapper is created.
+    /// </summary>
+    private readonly ulong? _allocatedSize;
+
     /// <summary>The native buffer pointer, for tests. Library code takes a lease instead.</summary>
     internal IntPtr Handle
     {
@@ -33,12 +46,19 @@ public class Buffer : IDisposable
     /// </summary>
     public Buffer(IntPtr size)
     {
-        _safeHandle = new GObjectSafeHandle(AravisNative.arv_buffer_new_allocate(ToUIntPtr(size)));
+        UIntPtr allocated = ToUIntPtr(size);
+        _safeHandle = new GObjectSafeHandle(AravisNative.arv_buffer_new_allocate(allocated));
 
         if (_safeHandle.IsInvalid)
         {
             throw new AravisException("Failed to allocate buffer");
         }
+
+        // Size + 1: NULL (0) is what g_object_get_data answers for a buffer the binding did not
+        // allocate. No allocation reaches UIntPtr.MaxValue bytes (g_malloc aborts first).
+        using (var lease = AcquireHandle())
+            GLibNative.g_object_set_data(lease.Handle, AllocatedSizeKey, unchecked((IntPtr)(nint)((nuint)allocated + 1)));
+        _allocatedSize = allocated.ToUInt64();
     }
 
     /// <summary>
@@ -49,19 +69,28 @@ public class Buffer : IDisposable
     {
     }
 
-    private Buffer(GObjectSafeHandle safeHandle)
+    private Buffer(GObjectSafeHandle safeHandle, ulong? allocatedSize)
     {
         _safeHandle = safeHandle;
+        _allocatedSize = allocatedSize;
     }
 
-    /// <summary>Wraps a buffer popped from a stream.</summary>
+    /// <summary>
+    /// Wraps a buffer popped from a stream. Its allocated size is known when
+    /// <see cref="Buffer(IntPtr)"/> allocated it, whichever wrapper did; otherwise every data
+    /// accessor refuses it (#28).
+    /// </summary>
     /// <param name="handle">A buffer the caller owns a reference on (<c>transfer full</c>); the wrapper takes it over.</param>
     /// <exception cref="ArgumentException"><paramref name="handle"/> is null.</exception>
     internal static Buffer FromOwnedHandle(IntPtr handle)
     {
         if (handle == IntPtr.Zero)
             throw new ArgumentException("A null native buffer cannot be wrapped.", nameof(handle));
-        return new Buffer(new GObjectSafeHandle(handle));
+        var safeHandle = new GObjectSafeHandle(handle);
+        nuint stored;
+        using (var lease = safeHandle.Acquire(nameof(Buffer)))
+            stored = (nuint)(nint)GLibNative.g_object_get_data(lease.Handle, AllocatedSizeKey);
+        return new Buffer(safeHandle, stored == 0 ? null : (ulong)(stored - 1));
     }
 
     /// <summary>
@@ -269,6 +298,7 @@ public class Buffer : IDisposable
         using var lease = AcquireHandle();
         var dataPtr = AravisNative.arv_buffer_get_data(lease.Handle, out UIntPtr sizePtr);
         ulong nativeSize = sizePtr.ToUInt64();
+        EnsureWithinAllocation(nativeSize);
         if (nativeSize > int.MaxValue)
         {
             throw new InvalidOperationException($"Buffer data is too large for a managed span or array: {nativeSize} bytes.");
@@ -409,6 +439,8 @@ public class Buffer : IDisposable
         IntPtr part = AravisNative.arv_buffer_get_image_data(lease.Handle, out UIntPtr partSize);
         // Aravis does not bound part 0 by the buffer (RT-1): the received data does.
         IntPtr start = AravisNative.arv_buffer_get_data(lease.Handle, out UIntPtr receivedSize);
+        // Nor the received size by the allocation (#28): refused past it, before any view.
+        EnsureWithinAllocation(receivedSize.ToUInt64());
 
         return read(ViewOfPart(part, partSize.ToUInt64(), start, receivedSize.ToUInt64(), width, height, xPadding, pixelFormat));
     }
@@ -474,9 +506,8 @@ public class Buffer : IDisposable
             throw new InvalidOperationException(
                 $"Part 0 of the buffer lies outside its data: offset {(long)(at - first)}, {receivedSize} bytes received.");
 
-        // The received size is all there is to bound by: Aravis does not cap received_size by
-        // the allocation (GigE multipart counts repeated blocks, arvgvstream.c:613-622) and has
-        // no public allocated-size getter. A residual risk, tracked by #28 (spec addendum B).
+        // The caller has checked the received size against the allocation (#28): Aravis does
+        // not cap it (GigE multipart counts repeated blocks, arvgvstream.c:610-622).
         ulong available = receivedSize - (at - first);
         // A whole image never exceeds int.MaxValue bytes (FromPayload checks it): a larger part
         // is read as its first int.MaxValue bytes.
@@ -501,6 +532,24 @@ public class Buffer : IDisposable
             ? ReadOnlySpan<byte>.Empty
             : new ReadOnlySpan<byte>((void*)dataPtr, size);
         return read(data);
+    }
+
+    /// <summary>
+    /// The bound of every data accessor (#28): <paramref name="receivedSize"/>, the size
+    /// <c>arv_buffer_get_data</c> reported under the caller's lease, must not exceed the size
+    /// the binding allocated, and that size must be known. Aravis does not cap the received size
+    /// by the allocation (GigE multipart, arvgvstream.c:610-622) and has no getter for it.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The received size exceeds the allocation, or the
+    /// allocated size is unknown.</exception>
+    private void EnsureWithinAllocation(ulong receivedSize)
+    {
+        if (_allocatedSize is not ulong allocated)
+            throw new InvalidOperationException(
+                $"The buffer's allocated size is unknown (AravisSharp did not allocate it), so its received size of {receivedSize} bytes cannot be checked against it.");
+        if (receivedSize > allocated)
+            throw new InvalidOperationException(
+                $"The buffer received {receivedSize} bytes, more than the {allocated} bytes allocated for it: Aravis miscounted the frame.");
     }
 
     // Not serialised: a buffer's accessors only read it. The stream thread writes into a
