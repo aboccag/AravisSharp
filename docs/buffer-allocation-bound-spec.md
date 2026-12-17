@@ -123,3 +123,11 @@ change is a dated addendum at the end of this document.
    `ReadData`) and `ReadImage` (received size passed to `ViewOfPart` after the check). Commit
    `fix(interop)`.
 4. XML docs, CHANGELOG, `AravisSharp.Tests/README.md`. Commit `docs(docs)`.
+
+## Gate 1 (17.12.2026)
+
+alex approved the spec and the plan as written, Q1-Q4 as recommended: an over-received buffer and a
+buffer of unknown allocated size are refused with `InvalidOperationException`; the RT-2 test and
+the `ForgedBuffer` fixture read the received size with `arv_buffer_get_data`, the final assertion
+unchanged; the allocated size is GObject data on the native buffer. No council: no question left
+open.
