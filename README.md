@@ -168,6 +168,35 @@ if (buffer.Status == ArvBufferStatus.Success)
 }
 ```
 
+### Imaging libraries
+
+AravisSharp has no NuGet dependency. `ImageHelper` writes PNG (with the binding's own encoder), PGM and raw files; for anything else, `Buffer.ReadImage` hands out a view of the frame and `PixelConversion` packs it into 8-bit grey, RGB or RGBA pixels that any imaging library loads. The application references that library itself, so the library, its version, its license and its native runtime packages are the application's choice. Two samples in [`AravisSharp.Examples/Examples`](https://github.com/aboccag/AravisSharp/tree/main/AravisSharp.Examples/Examples) show it, menu entries 15 and 16:
+
+- [`ImageSharpJpegExample.cs`](https://github.com/aboccag/AravisSharp/blob/main/AravisSharp.Examples/Examples/ImageSharpJpegExample.cs): JPEG export with [SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp) (Six Labors Split License). Its `SaveToJpeg` replaces `ImageHelper.SaveToJpeg`, removed in 0.8.36.1. ImageSharp 3.2 and later check for a Six Labors license key at build time: without one, a Debug build warns and a Release build fails.
+- [`OpenCvSharpMatExample.cs`](https://github.com/aboccag/AravisSharp/blob/main/AravisSharp.Examples/Examples/OpenCvSharpMatExample.cs): a frame copied into an OpenCV `Mat` (B, G, R order) with [OpenCvSharp](https://github.com/shimat/opencvsharp) (Apache-2.0). The application adds the runtime package of its platform (`OpenCvSharp4.runtime.win`, `OpenCvSharp4.official.runtime.linux-x64`, ...).
+
+```csharp
+using AravisSharp.Imaging;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+
+// Copy the frame into an ImageSharp image while the buffer is held, then encode the copy
+using var buffer = camera.AcquireSingleFrame();
+using Image image = buffer.ReadImage(view =>
+{
+    if (PixelConversion.GetDisplayLayout(view.PixelFormat) == PixelLayout.Gray8)
+    {
+        var grey = new byte[view.Width * view.Height];
+        PixelConversion.ToGray8(view, grey);
+        return (Image)Image.LoadPixelData<L8>(grey, view.Width, view.Height);
+    }
+    var rgb = new byte[view.Width * view.Height * 3];
+    PixelConversion.ToRgb24(view, rgb);   // Bayer 8 demosaiced, BGR swapped, alpha dropped
+    return Image.LoadPixelData<Rgb24>(rgb, view.Width, view.Height);
+});
+image.SaveAsJpeg("frame.jpg");
+```
+
 ## Architecture
 
 ```
@@ -189,9 +218,9 @@ AravisSharp/
 ├── Device.cs                  # Low-level GenICam device access
 ├── AravisException.cs         # Aravis-specific exceptions
 ├── Utilities/
-│   ├── ImageHelper.cs         # PNG (own encoder), JPEG (ImageSharp), PGM and raw export
+│   ├── ImageHelper.cs         # PNG (own encoder), PGM and raw export
 │   └── AcquisitionStats.cs    # Real-time FPS & throughput monitor
-AravisSharp.Examples/          # Interactive demo menu (Program.cs + Examples/)
+AravisSharp.Examples/          # Interactive demo menu (Program.cs + Examples/), imaging library samples
 AravisSharp.Tests/             # xUnit suite, runs against the Aravis fake camera
 ```
 
@@ -236,7 +265,7 @@ Use `v0.8.36.N` for managed binding fixes, bundled dependency updates, or native
 - **Audited native surface** — high-value 0.8.36 calls are hand checked; broad GIR generation is kept out of the public API until regenerated safely
 - **Hand-crafted bindings** — curated, documented, with correct error handling
 - **Zero-copy image access** — `ReadOnlySpan<byte>` via `buffer.GetDataSpan()`
-- **Image export** — PNG with the binding's own encoder, JPEG via SixLabors.ImageSharp, raw / PGM via `ImageHelper`
+- **Image export** — PNG with the binding's own encoder, raw / PGM via `ImageHelper`; JPEG and OpenCV `Mat` as samples, with no NuGet dependency in the package
 - **Performance monitoring** — `AcquisitionStats` for real-time FPS and throughput
 - **Cross-platform** — single codebase, platform-specific loading at runtime
 
@@ -257,7 +286,6 @@ Use `v0.8.36.N` for managed binding fixes, bundled dependency updates, or native
 |-------------|---------|
 | .NET SDK | **10.0** |
 | Aravis | **0.8.36 target** (`libaravis-0.8`; compatible with the 0.8 ABI) |
-| SixLabors.ImageSharp | 3.1.12 (NuGet) |
 
 ## License
 

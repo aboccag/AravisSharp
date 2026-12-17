@@ -3,15 +3,13 @@ using System.IO;
 using System.Linq;
 using AravisSharp.Native;
 using AravisSharp.Utilities;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Xunit;
 using Xunit.Abstractions;
 
 namespace AravisSharp.Tests;
 
 /// <summary>
-/// PNG and JPEG export of a Bayer 8 frame (issue #6, AC-5), on the test camera: BayerBG8 on
+/// PNG export of a Bayer 8 frame (issue #6, AC-5; JPEG export left the library in #26), on the test camera: BayerBG8 on
 /// the fake camera, the first Bayer 8 format offered by the device named by
 /// ARAVIS_TEST_DEVICE_ID. The class name contains
 /// "FakeCameraTests" so that a <c>FullyQualifiedName~FakeCameraTests</c> filter runs it.
@@ -64,7 +62,7 @@ public class BayerExportFakeCameraTests : IDisposable
     }
 
     [NativeFact]
-    public void Bayer8_SaveToPngAndJpeg_ShouldWriteColourImagesOfTheBufferSize()
+    public void Bayer8_SaveToPng_ShouldWriteTheDemosaicedImageOfTheBufferSize()
     {
         // The fake camera must offer BayerBG8 (arv-fake-camera.xml). A real colour camera
         // often offers another Bayer 8 pattern (BayerRG8 on many Basler models): test the
@@ -92,7 +90,7 @@ public class BayerExportFakeCameraTests : IDisposable
             stream.PushBuffer(new Buffer((int)payloadSize));
 
         string baseName = Path.Combine(Path.GetTempPath(), $"aravis_bayer_{Guid.NewGuid():N}");
-        string png = baseName + ".png", jpeg = baseName + ".jpg";
+        string png = baseName + ".png";
         try
         {
             int width, height;
@@ -110,7 +108,6 @@ public class BayerExportFakeCameraTests : IDisposable
                     height = buffer.Height;
 
                     ImageHelper.SaveToPng(buffer, png);
-                    ImageHelper.SaveToJpeg(buffer, jpeg);
 
                     // Reference: the demosaic of this very buffer, rows unpadded.
                     expectedRgb = ImageHelper.DemosaicBayer8(PackRows(buffer), width, height, buffer.PixelFormat);
@@ -139,19 +136,10 @@ public class BayerExportFakeCameraTests : IDisposable
                     $"PNG differs from DemosaicBayer8 at pixel {firstDifference / 3}, channel {firstDifference % 3}: " +
                     $"{actual[firstDifference]} instead of {expectedRgb[firstDifference]}");
             }
-
-            // The JPEG half stays on ImageSharp until JPEG leaves the package (#26).
-            using (var image = Image.Load(jpeg))
-            {
-                var rgb = Assert.IsType<Image<Rgb24>>(image);
-                Assert.Equal(width, rgb.Width);
-                Assert.Equal(height, rgb.Height);
-            }
         }
         finally
         {
             File.Delete(png);
-            File.Delete(jpeg);
         }
     }
 

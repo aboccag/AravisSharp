@@ -11,7 +11,7 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 ## [Unreleased]
 
 ### Added
-- `ImageHelper.DemosaicBayer8`, and PNG and JPEG export of `BayerRG8`, `BayerGR8`,
+- `ImageHelper.DemosaicBayer8`, and PNG export of `BayerRG8`, `BayerGR8`,
   `BayerGB8` and `BayerBG8` buffers (bilinear demosaicing, a diagnostics path) (#6).
 - XML documentation file shipped in the package (#9).
 - Symbol package (`.snupkg`) and Source Link metadata.
@@ -36,7 +36,7 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 
 ### Changed
 - The Aravis bundled with the application is loaded before a system one.
-- `ImageHelper.SaveToPng`, `SaveToJpeg` and `SaveToPgm` refuse, with `NotSupportedException`,
+- `ImageHelper.SaveToPng` and `SaveToPgm` refuse, with `NotSupportedException`,
   a buffer whose payload type is an image one (Image, Multipart...) but whose part 0 is not
   a 2D image (a JPEG part, for example); they used to export its bytes as pixels (#24).
 - `ImageHelper.SaveToPgm` creates its file only once the buffer's image has been checked: a
@@ -47,7 +47,7 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   types (greyscale, RGB, RGB with alpha for RGBA8 and BGRA8), pixels and exceptions are
   unchanged; the file has no ancillary chunk (ImageSharp wrote `pHYs`) and every row uses
   filter type None, so a greyscale file can be larger than before (#25).
-- `Buffer.ReadImage` and the PGM, PNG and JPEG exports need libaravis 0.8.25 or later
+- `Buffer.ReadImage` and the PGM and PNG exports need libaravis 0.8.25 or later
   (`arv_buffer_get_image_data`; `arv_buffer_get_n_parts` and
   `arv_buffer_get_part_data_type` date from 0.8.23). The package bundles 0.8.36; an
   application on an older system Aravis gets `EntryPointNotFoundException` there (#24).
@@ -129,6 +129,18 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   command feature now throws. No public member returns a `GenICamNode` in v0.8.36, so no
   caller is affected (#20).
 
+### Removed
+- **Breaking:** the package's dependency on SixLabors.ImageSharp, and
+  `ImageHelper.SaveToJpeg`, with no `[Obsolete]` step. AravisSharp has no NuGet dependency
+  any more: an application no longer restores ImageSharp 3.1.12 and its advisories
+  (NU1902, NU1903) through it, and chooses its imaging library, its version and its license
+  itself (ImageSharp 3.2 and later need a Six Labors license key). PNG, PGM and raw export
+  stay in `ImageHelper`. Migration: reference SixLabors.ImageSharp in the application and
+  copy `SaveToJpeg` from `AravisSharp.Examples/Examples/ImageSharpJpegExample.cs` in place
+  of `ImageHelper.SaveToJpeg(buffer, path, quality)`; it accepts every format
+  `PixelConversion.GetDisplayLayout` maps to a layout and writes grey frames as one-channel
+  JPEGs. `OpenCvSharpMatExample.cs` shows the same seam for an OpenCV `Mat` (#26, #23).
+
 ### Fixed
 - The declarations of `arv_camera_gv_get_packet_size` and `arv_camera_gv_auto_packet_size`
   return `uint`, as the `guint` of Aravis; `Camera.GvGetPacketSize` still returns `int`
@@ -173,7 +185,7 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   `arv_device_get_feature`. It used to return a `FeatureInfo` for any name, because a
   failed string read returns `null` rather than throwing; an existing node that is not a
   string (such as `Width`) still gives a `FeatureInfo` with a `null` `Value` (#10).
-- `ImageHelper.SaveToPgm`, `SaveToPng` and `SaveToJpeg` read the image of part 0
+- `ImageHelper.SaveToPgm` and `SaveToPng` read the image of part 0
   (`arv_buffer_get_image_data`), the image that the width, height and pixel format
   describe, instead of the start of the payload: on a multipart or chunk-data buffer they
   used to read the wrong bytes. A buffer with no part is refused. They also read the
@@ -182,7 +194,7 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 - The exports read part 0 only up to the data the buffer received: Aravis does not bound a
   part's declared size by the buffer (GigE multipart leaders, USB3 GenDC), and a part that
   does not lie in the received data is refused. On a buffer whose payload is not an image
-  (JPEG, chunk data only...), `SaveToPng`, `SaveToJpeg` and `SaveToPgm` throw
+  (JPEG, chunk data only...), `SaveToPng` and `SaveToPgm` throw
   `NotSupportedException` as before, now naming the payload type, and check it before the
   pixel format, so no GLib critical is logged; the same for a buffer with no part.
   `Buffer.ReadImage` throws `InvalidOperationException` naming the reason (#24).

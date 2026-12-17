@@ -12,4 +12,14 @@
       <ProjectReference Include="..\AravisSharp\AravisSharp.csproj" />
     </ItemGroup>
 
+    <!-- Imaging libraries of the samples only (ImageSharpJpegExample, OpenCvSharpMatExample):
+         AravisSharp itself has no NuGet dependency. ImageSharp 3.2 checks for a Six Labors
+         license key at build time: without one a Debug build warns and a Release build fails.
+         OpenCvSharp4 is the managed package only; an application adds the runtime package of
+         its platform for OpenCV's native library. -->
+    <ItemGroup>
+      <PackageReference Include="SixLabors.ImageSharp" Version="3.2.0" />
+      <PackageReference Include="OpenCvSharp4" Version="4.13.0.20260627" />
+    </ItemGroup>
+
 </Project>
