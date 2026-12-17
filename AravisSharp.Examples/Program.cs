@@ -87,6 +87,8 @@ Console.WriteLine("11. Quick feature demo (recommended)");
 Console.WriteLine("12. Multi-camera software-trigger acquisition check");
 Console.WriteLine("13. GigE Vision diagnostic tool");
 Console.WriteLine("14. GigE camera network configurator (subnet / IP setup)");
+Console.WriteLine("15. JPEG export with ImageSharp (sample)");
+Console.WriteLine("16. Frame to an OpenCV Mat with OpenCvSharp (sample)");
 Console.WriteLine("0. Exit");
 Console.Write("\nChoice: ");
 
@@ -139,6 +141,12 @@ try
             break;
         case "14":
             CameraNetworkConfiguratorExample.Run();
+            break;
+        case "15":
+            ImageSharpJpegExample.Run();
+            break;
+        case "16":
+            OpenCvSharpMatExample.Run();
             break;
         case "0":
             return;
