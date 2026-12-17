@@ -156,11 +156,19 @@ public static class ImageHelper
     }
 
     /// <summary>
-    /// Writes packed pixels as a PNG, or as a JPEG when <paramref name="jpegQuality"/> is given.
-    /// The only place that calls ImageSharp.
+    /// Writes packed pixels as a PNG with the binding's own encoder (#25), or as a JPEG when
+    /// <paramref name="jpegQuality"/> is given. The JPEG branch is the only place that calls
+    /// ImageSharp. The file is created only here, once the pixels are packed.
     /// </summary>
     private static void Encode(PackedImage packed, string filename, int? jpegQuality)
     {
+        if (jpegQuality is null)
+        {
+            using var file = File.Create(filename);
+            PngEncoder.Write(file, packed.Pixels, packed.Width, packed.Height, packed.Layout);
+            return;
+        }
+
         using Image image = packed.Layout switch
         {
             PixelLayout.Gray8 => Image.LoadPixelData<L8>(packed.Pixels, packed.Width, packed.Height),
@@ -168,10 +176,7 @@ public static class ImageHelper
             _ => Image.LoadPixelData<Rgba32>(packed.Pixels, packed.Width, packed.Height),
         };
 
-        if (jpegQuality is int quality)
-            image.SaveAsJpeg(filename, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = quality });
-        else
-            image.SaveAsPng(filename);
+        image.SaveAsJpeg(filename, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = jpegQuality.Value });
     }
 
     /// <summary>

@@ -121,17 +121,17 @@ public class BayerExportFakeCameraTests : IDisposable
                 _camera.StopAcquisition();
             }
 
-            // Non-generic Load decodes to the file's own pixel type: L8 for a greyscale
-            // file, Rgb24 for a colour one.
-            using (var image = Image.Load(png))
+            // Read back without ImageSharp (#25, AC-4): colour type 2 is 8-bit RGB.
             {
-                var rgb = Assert.IsType<Image<Rgb24>>(image);
+                var rgb = TestPngReader.Read(png);
+                Assert.Equal(2, rgb.ColorType);
+                Assert.Equal(8, rgb.BitDepth);
                 Assert.Equal(width, rgb.Width);
                 Assert.Equal(height, rgb.Height);
 
                 // PNG is lossless: the file holds exactly the demosaiced pixels, in RGB order.
-                var actual = new byte[expectedRgb.Length];
-                rgb.CopyPixelDataTo(actual);
+                var actual = rgb.Pixels;
+                Assert.Equal(expectedRgb.Length, actual.Length);
                 int firstDifference = actual.AsSpan().CommonPrefixLength(expectedRgb);
                 if (firstDifference == actual.Length)
                     firstDifference = -1;
@@ -140,6 +140,7 @@ public class BayerExportFakeCameraTests : IDisposable
                     $"{actual[firstDifference]} instead of {expectedRgb[firstDifference]}");
             }
 
+            // The JPEG half stays on ImageSharp until JPEG leaves the package (#26).
             using (var image = Image.Load(jpeg))
             {
                 var rgb = Assert.IsType<Image<Rgb24>>(image);
