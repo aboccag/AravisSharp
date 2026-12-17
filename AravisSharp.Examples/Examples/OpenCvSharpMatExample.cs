@@ -39,10 +39,10 @@ public static class OpenCvSharpMatExample
         Console.WriteLine($"Connected to: {camera.GetVendorName()} {camera.GetModelName()}");
         Console.WriteLine($"Pixel format: {camera.GetPixelFormat()}\n");
 
+        using var buffer = camera.AcquireSingleFrame();
         Mat mat;
         try
         {
-            using var buffer = camera.AcquireSingleFrame();
             mat = ToMat(buffer);
         }
         catch (NotSupportedException ex)
@@ -51,7 +51,7 @@ public static class OpenCvSharpMatExample
             Console.WriteLine($"No Mat: {ex.Message}");
             return;
         }
-        catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException)
+        catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException { InnerException: DllNotFoundException })
         {
             Console.WriteLine("OpenCV's native library was not found. Add the OpenCvSharp4 runtime package of");
             Console.WriteLine("your platform to the application (OpenCvSharp4.runtime.win,");

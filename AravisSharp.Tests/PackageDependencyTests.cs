@@ -26,12 +26,21 @@ public class PackageDependencyTests
     [Fact]
     public void LibraryProject_HasNoPackageReference()
     {
-        // The assembly check above misses a reference that no code calls: read the project too.
-        var project = XDocument.Load(Path.Combine(FindRepositoryRoot(), "AravisSharp", "AravisSharp.csproj"));
+        // The assembly check above misses a reference that no code calls: read the project
+        // too, and the MSBuild files it imports implicitly from its folder up to the root.
+        string root = FindRepositoryRoot();
+        var files = new List<string> { Path.Combine(root, "AravisSharp", "AravisSharp.csproj") };
+        foreach (var directory in new[] { Path.Combine(root, "AravisSharp"), root })
+            foreach (var name in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
+                if (File.Exists(Path.Combine(directory, name)))
+                    files.Add(Path.Combine(directory, name));
 
-        var packages = project.Descendants()
-            .Where(element => element.Name.LocalName == "PackageReference")
-            .Select(element => (string?)element.Attribute("Include") ?? "?")
+        var packages = files
+            .SelectMany(file => XDocument.Load(file).Descendants()
+                // Items only: PackageVersion is also the package's version property.
+                .Where(element => element.Parent?.Name.LocalName == "ItemGroup"
+                               && element.Name.LocalName is "PackageReference" or "PackageVersion" or "GlobalPackageReference")
+                .Select(element => $"{Path.GetFileName(file)}: {(string?)element.Attribute("Include") ?? (string?)element.Attribute("Update") ?? "?"}"))
             .ToList();
 
         Assert.Empty(packages);
@@ -66,10 +75,10 @@ public class PackageDependencyTests
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "AravisSharp.slnx")))
+            if (File.Exists(Path.Combine(directory.FullName, "AravisSharp", "AravisSharp.csproj")))
                 return directory.FullName;
         }
 
-        throw new InvalidOperationException($"AravisSharp.slnx not found above {AppContext.BaseDirectory}.");
+        throw new InvalidOperationException($"AravisSharp/AravisSharp.csproj not found above {AppContext.BaseDirectory}.");
     }
 }

@@ -66,8 +66,11 @@ public static class ImageSharpJpegExample
     /// </summary>
     /// <exception cref="InvalidOperationException">The buffer status is not success, or it holds no whole image (thrown by <see cref="AravisSharp.Buffer.ReadImage{TResult}"/>).</exception>
     /// <exception cref="NotSupportedException">The pixel format has no display layout.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="quality"/> is not between 1 and 100.</exception>
     public static void SaveToJpeg(AravisSharp.Buffer buffer, string path, int quality = 90)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(quality, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(quality, 100);
         if (buffer.Status != ArvBufferStatus.Success)
             throw new InvalidOperationException($"Cannot save buffer with status: {buffer.Status}");
 
