@@ -60,7 +60,7 @@ AravisSharp/
 │   ├── AravisException.cs          # Aravis-specific exceptions
 │   │
 │   └── Utilities/
-│       ├── ImageHelper.cs          # PNG (own encoder), JPEG (ImageSharp), PGM, raw export
+│       ├── ImageHelper.cs          # PNG (own encoder), PGM, raw export
 │       └── AcquisitionStats.cs     # FPS + throughput monitor
 │
 ├── AravisSharp.Examples/           # Demo console app (not packaged)
@@ -190,7 +190,9 @@ Tests marked `[NativeFact]` skip when `libaravis-0.8` is not installed. The suit
 
 ### Build-Time
 - .NET 10.0 SDK
-- SixLabors.ImageSharp 3.1.12 (NuGet)
+- No NuGet dependency in the package. The samples of `AravisSharp.Examples` reference
+  SixLabors.ImageSharp 3.2.0 (JPEG) and OpenCvSharp4 (`Mat`); an application that copies
+  them references those libraries itself (#26).
 
 ### Runtime (Linux)
 - `libaravis-0.8.so.0` — from system package or NuGet

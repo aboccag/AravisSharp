@@ -75,7 +75,7 @@ AravisSharp/
 ├── Stream.cs         ← Video stream management (PushBuffer / PopBuffer)
 ├── Buffer.cs         ← Image buffer with zero-copy Span<byte> access
 ├── Device.cs         ← Low-level device; exposes NodeMap
-├── Imaging/          ← Image view and managed pixel conversions (no ImageSharp)
+├── Imaging/          ← Image view and managed pixel conversions (no imaging library)
 │   ├── ImageView.cs        # ref struct view of one image (Buffer.ReadImage) + ImageViewReader
 │   ├── PixelConversion.cs  # ToGray8 / ToRgb24 / ToRgba32, the one Bayer demosaic kernel
 │   ├── PixelLayout.cs      # Gray8, Rgb24, Rgba32, Unsupported
@@ -83,11 +83,13 @@ AravisSharp/
 │   ├── PngEncoder.cs       # PNG writer of ImageHelper.SaveToPng: grey/RGB/RGBA 8, ZLibStream (internal)
 │   └── Crc32.cs            # CRC-32 of the PNG chunks (internal; System.IO.Hashing is a NuGet package)
 └── Utilities/
-    ├── ImageHelper.cs      # PNG (PngEncoder), JPEG (via ImageSharp), raw, and PGM export, through ReadImage
+    ├── ImageHelper.cs      # PNG (PngEncoder), raw, and PGM export, through ReadImage
     └── AcquisitionStats.cs # Real-time FPS and throughput monitoring
 ```
 
 ### Key design rules
+
+**No NuGet dependency**: the package references no NuGet package (`PackageDependencyTests` pins it, #26). Imaging libraries (ImageSharp, OpenCvSharp) appear only as samples in `AravisSharp.Examples`, built on `Buffer.ReadImage` and `PixelConversion`; the application chooses the library, its version and its license.
 
 **GObject ownership**: Aravis objects are GObject reference-counted. `Camera`, `Stream`, and `Buffer` all implement `IDisposable` and call `g_object_unref` on dispose. Never store raw `IntPtr` handles beyond the lifetime of the owning wrapper.
 
