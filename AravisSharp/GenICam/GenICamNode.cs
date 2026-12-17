@@ -10,9 +10,11 @@ namespace AravisSharp.GenICam;
 /// <remarks>
 /// A node belongs to the camera's GenICam object: its calls are serialised with the
 /// camera's, and once the camera is disposed (or the node itself) its methods throw
-/// <see cref="ObjectDisposedException"/>.
+/// <see cref="ObjectDisposedException"/>. Internal: no public member returns a node, and
+/// <see cref="FeatureDetails"/> and the typed accessors of <see cref="NodeMap"/> cover
+/// reading and writing a feature (#22).
 /// </remarks>
-public class GenICamNode : IDisposable
+internal sealed class GenICamNode : IDisposable
 {
     private const string OwnerDisposedMessage =
         "The Camera this GenICamNode was obtained from has been disposed.";
@@ -27,7 +29,6 @@ public class GenICamNode : IDisposable
     public string? DisplayName { get; }
     public string? Description { get; }
     public string? Tooltip { get; }
-    public GenICamNodeType NodeType { get; }
 
     /// <param name="device">The Device of the camera that owns the node.</param>
     /// <param name="nodeHandle">An ArvGcFeatureNode of that camera's GenICam object.</param>
@@ -52,9 +53,6 @@ public class GenICamNode : IDisposable
         // Get tooltip
         IntPtr tooltipPtr = AravisNative.arv_gc_feature_node_get_tooltip(lease.Handle);
         Tooltip = Marshal.PtrToStringUTF8(tooltipPtr);
-
-        // Determine node type (simplified)
-        NodeType = DetermineNodeType();
     }
 
     /// <summary>Whether the feature is available (the GenICam <c>pIsAvailable</c> condition).</summary>
@@ -168,13 +166,6 @@ public class GenICamNode : IDisposable
             throw AravisException.TakeGError(ref error);
     }
 
-    private GenICamNodeType DetermineNodeType()
-    {
-        // This is a simplified type detection
-        // In reality, you'd check the actual GType of the node
-        return GenICamNodeType.Unknown;
-    }
-
     /// <summary>
     /// Pins the camera for one native call on the node and takes the camera's lock. The
     /// lease's <see cref="GObjectLease.Handle"/> is the node pointer.
@@ -197,22 +188,5 @@ public class GenICamNode : IDisposable
     /// Closes this wrapper. Releases nothing native: GenICam nodes belong to the camera's
     /// GenICam object.
     /// </summary>
-    public void Dispose()
-    {
-        Volatile.Write(ref _disposed, 1);
-        GC.SuppressFinalize(this);
-    }
-}
-
-public enum GenICamNodeType
-{
-    Unknown,
-    Integer,
-    Float,
-    String,
-    Boolean,
-    Enumeration,
-    Command,
-    Category,
-    Register
+    public void Dispose() => Volatile.Write(ref _disposed, 1);
 }

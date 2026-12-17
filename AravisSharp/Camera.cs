@@ -10,8 +10,8 @@ namespace AravisSharp;
 /// <remarks>
 /// <para>
 /// Members may be called from several threads. Calls on one camera, and on the
-/// <see cref="Device"/>, <see cref="GenICam.NodeMap"/> and <see cref="GenICam.GenICamNode"/>
-/// objects obtained from it, are serialised by a lock of the camera: one call at a time. The
+/// <see cref="Device"/> and <see cref="GenICam.NodeMap"/> objects obtained from it, are
+/// serialised by a lock of the camera: one call at a time. The
 /// lock covers single calls, not sequences: another thread may change a feature between two
 /// calls of yours (between a bounds query and a set, for example). <see cref="Stream"/> and
 /// <see cref="Buffer"/> calls do not take it.

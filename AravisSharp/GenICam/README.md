@@ -58,7 +58,7 @@ var byCategory = nodeMap.GetFeaturesByCategory();
 | File | Purpose |
 |------|---------|
 | `NodeMap.cs` | Feature read / write / browse / introspect |
-| `GenICamNode.cs` | Individual node wrapper |
+| `GenICamNode.cs` | Individual node wrapper (internal) |
 | `FeatureDetails.cs` | Full feature metadata (type, range, choices) |
 | `FeatureAccessMode.cs` | `ReadOnly`, `ReadWrite`, `WriteOnly`, `NotAvailable`, `NotImplemented` |
 
