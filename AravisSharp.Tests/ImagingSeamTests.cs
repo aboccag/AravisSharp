@@ -3,9 +3,6 @@ using System.Xml.Linq;
 using AravisSharp.Imaging;
 using AravisSharp.Native;
 using AravisSharp.Utilities;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace AravisSharp.Tests;
 
@@ -32,12 +29,11 @@ public class ImagingSeamTests
         {
             ImageHelper.SaveToPng(new ImageView(data, 2, 2, 11, pixelFormat), png);
 
-            using var image = Image.Load(png);
-            Assert.Equal(PngColorType.RgbWithAlpha, image.Metadata.GetPngMetadata().ColorType);
-            var rgba = Assert.IsType<Image<Rgba32>>(image);
-            var actual = new byte[16];
-            rgba.CopyPixelDataTo(actual);
-            Assert.Equal(expectedRgba, actual);
+            // Read back without ImageSharp (#25, AC-4): colour type 6 is RGB with alpha.
+            var image = TestPngReader.Read(png);
+            Assert.Equal(6, image.ColorType);
+            Assert.Equal(8, image.BitDepth);
+            Assert.Equal(expectedRgba, image.Pixels);
         }
         finally
         {
@@ -46,10 +42,11 @@ public class ImagingSeamTests
     }
 
     [Theory]
-    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8, PngColorType.Grayscale)]
-    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_BGR_8_PACKED, PngColorType.Rgb)]
-    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_RG_8, PngColorType.Rgb)]
-    public void SaveToPng_OtherLayouts_KeepTheirColourType(uint pixelFormat, PngColorType expected)
+    // PNG colour types (ISO/IEC 15948, IHDR): 0 greyscale, 2 RGB.
+    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_MONO_8, 0)]
+    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_BGR_8_PACKED, 2)]
+    [InlineData(ArvPixelFormat.ARV_PIXEL_FORMAT_BAYER_RG_8, 2)]
+    public void SaveToPng_OtherLayouts_KeepTheirColourType(uint pixelFormat, byte expected)
     {
         var data = new byte[64];
         int bytesPerPixel = ImageHelper.GetBytesPerPixel(pixelFormat);
@@ -57,8 +54,9 @@ public class ImagingSeamTests
         try
         {
             ImageHelper.SaveToPng(new ImageView(data, 2, 2, 2 * bytesPerPixel, pixelFormat), png);
-            using var image = Image.Load(png);
-            Assert.Equal(expected, image.Metadata.GetPngMetadata().ColorType);
+            var image = TestPngReader.Read(png);
+            Assert.Equal(expected, image.ColorType);
+            Assert.Equal(8, image.BitDepth);
         }
         finally
         {

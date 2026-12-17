@@ -1,7 +1,5 @@
 using AravisSharp.Native;
 using AravisSharp.Utilities;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Xunit.Abstractions;
 
 namespace AravisSharp.Tests;
@@ -99,13 +97,15 @@ public class MonoExportFakeCameraTests : IDisposable
             // A flat frame would prove little: the ramp must cover many 8-bit levels.
             Assert.True(expected.Distinct().Count() > 16, "the Mono16 frame is nearly flat");
 
-            using var image = Image.Load(png);
-            var grey = Assert.IsType<Image<L8>>(image);
+            // Read back without ImageSharp (#25, AC-4): colour type 0 is 8-bit greyscale.
+            var grey = TestPngReader.Read(png);
+            Assert.Equal(0, grey.ColorType);
+            Assert.Equal(8, grey.BitDepth);
             Assert.Equal(width, grey.Width);
             Assert.Equal(height, grey.Height);
 
-            var actual = new byte[expected.Length];
-            grey.CopyPixelDataTo(actual);
+            var actual = grey.Pixels;
+            Assert.Equal(expected.Length, actual.Length);
             int firstDifference = actual.AsSpan().CommonPrefixLength(expected);
             if (firstDifference == actual.Length)
                 firstDifference = -1;
