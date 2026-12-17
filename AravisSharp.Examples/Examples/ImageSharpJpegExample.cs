@@ -42,7 +42,16 @@ public static class ImageSharpJpegExample
         string path = Path.GetFullPath($"aravis_frame_{DateTime.Now:yyyyMMdd_HHmmss}.jpg");
         using (var buffer = camera.AcquireSingleFrame())
         {
-            SaveToJpeg(buffer, path, quality: 90);
+            try
+            {
+                SaveToJpeg(buffer, path, quality: 90);
+            }
+            catch (NotSupportedException ex)
+            {
+                // A pixel format with no 8-bit display layout (Mono12Packed, Mono10p...).
+                Console.WriteLine($"Not saved: {ex.Message}");
+                return;
+            }
         }
 
         // Read the file back, to show it is a JPEG of the frame's size.
@@ -83,14 +92,14 @@ public static class ImageSharpJpegExample
         {
             case PixelLayout.Gray8:
             {
-                var grey = new byte[view.Width * view.Height];
+                var grey = new byte[checked(view.Width * view.Height)];
                 PixelConversion.ToGray8(view, grey);
                 return Image.LoadPixelData<L8>(grey, view.Width, view.Height);
             }
             case PixelLayout.Rgb24:
             case PixelLayout.Rgba32:
             {
-                var rgb = new byte[view.Width * view.Height * 3];
+                var rgb = new byte[checked(view.Width * view.Height * 3)];
                 PixelConversion.ToRgb24(view, rgb);
                 return Image.LoadPixelData<Rgb24>(rgb, view.Width, view.Height);
             }

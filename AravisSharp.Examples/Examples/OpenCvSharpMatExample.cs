@@ -45,6 +45,12 @@ public static class OpenCvSharpMatExample
             using var buffer = camera.AcquireSingleFrame();
             mat = ToMat(buffer);
         }
+        catch (NotSupportedException ex)
+        {
+            // A pixel format with no 8-bit display layout (Mono12Packed, Mono10p...).
+            Console.WriteLine($"No Mat: {ex.Message}");
+            return;
+        }
         catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException)
         {
             Console.WriteLine("OpenCV's native library was not found. Add the OpenCvSharp4 runtime package of");
