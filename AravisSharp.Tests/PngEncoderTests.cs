@@ -95,8 +95,24 @@ public class PngEncoderTests
 
         var idats = png.Chunks.Where(c => c.Type == "IDAT").ToList();
         Assert.True(idats.Count > 1, $"{idats.Count} IDAT chunk(s)");
-        Assert.All(idats, c => Assert.InRange(c.Data.Length, 1, PngEncoder.MaxIdatLength));
+        // Full chunks, then one shorter last chunk: no short chunk in the middle of the image.
+        Assert.All(idats.SkipLast(1), c => Assert.Equal(PngEncoder.MaxIdatLength, c.Data.Length));
+        Assert.InRange(idats[^1].Data.Length, 1, PngEncoder.MaxIdatLength);
         Assert.Equal(pixels, png.Pixels);
+        Assert.All(png.RowFilters, f => Assert.Equal(0, f));
+    }
+
+    [Theory]
+    [InlineData(1, 9)]
+    [InlineData(9, 1)]
+    public void Write_OneColumnOrOneRow_Decodes(int width, int height)
+    {
+        var pixels = Enumerable.Range(0, width * height * 3).Select(i => (byte)(i * 11)).ToArray();
+        var png = TestPngReader.Read(Encode(pixels, width, height, PixelLayout.Rgb24));
+
+        Assert.Equal((width, height), (png.Width, png.Height));
+        Assert.Equal(pixels, png.Pixels);
+        Assert.All(png.RowFilters, f => Assert.Equal(0, f));
     }
 
     #endregion
@@ -115,6 +131,41 @@ public class PngEncoderTests
     {
         Assert.Throws<ArgumentException>(() =>
             PngEncoder.Write(new MemoryStream(), new byte[5], 2, 1, PixelLayout.Rgb24));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    [InlineData(-1, 1)]
+    public void Write_SizeNotPositive_ThrowsAndWritesNothing(int width, int height)
+    {
+        var stream = new MemoryStream();
+        Assert.Throws<ArgumentOutOfRangeException>(() => PngEncoder.Write(stream, new byte[4], width, height, PixelLayout.Gray8));
+        Assert.Equal(0, stream.Length);
+    }
+
+    [Fact]
+    public void Write_NullStream_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => PngEncoder.Write(null!, new byte[1], 1, 1, PixelLayout.Gray8));
+    }
+
+    [Fact]
+    public void TestReader_RefusesACorruptFile()
+    {
+        // The reader must fail closed, or the tests above prove nothing.
+        var good = Encode(new byte[] { 1, 2, 3 }, 1, 1, PixelLayout.Rgb24);
+
+        var badCrc = (byte[])good.Clone();
+        badCrc[^13] ^= 0x01; // last byte of the IDAT chunk's CRC
+        Assert.Throws<InvalidDataException>(() => TestPngReader.Read(badCrc));
+
+        var badSignature = (byte[])good.Clone();
+        badSignature[1] = (byte)'X';
+        Assert.Throws<InvalidDataException>(() => TestPngReader.Read(badSignature));
+
+        // Cut inside the IDAT chunk: its declared length runs past the file.
+        Assert.Throws<InvalidDataException>(() => TestPngReader.Read(good[..^20]));
     }
 
     #endregion

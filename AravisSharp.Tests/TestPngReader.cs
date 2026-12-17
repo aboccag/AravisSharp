@@ -17,7 +17,7 @@ internal static class TestPngReader
 
     internal sealed record Chunk(string Type, byte[] Data, uint Crc);
 
-    internal sealed record Png(int Width, int Height, byte BitDepth, byte ColorType, int Channels, byte[] Pixels, IReadOnlyList<Chunk> Chunks);
+    internal sealed record Png(int Width, int Height, byte BitDepth, byte ColorType, int Channels, byte[] Pixels, IReadOnlyList<Chunk> Chunks, byte[] RowFilters);
 
     internal static Png Read(string path) => Read(File.ReadAllBytes(path));
 
@@ -98,9 +98,11 @@ internal static class TestPngReader
             throw new InvalidDataException($"Inflated data is {filtered.Length} bytes, expected {(long)height * (rowBytes + 1)}.");
 
         var pixels = new byte[checked(height * rowBytes)];
+        var rowFilters = new byte[height];
         for (int y = 0; y < height; y++)
         {
             byte filter = filtered[y * (rowBytes + 1)];
+            rowFilters[y] = filter;
             var src = filtered.AsSpan(y * (rowBytes + 1) + 1, rowBytes);
             var row = pixels.AsSpan(y * rowBytes, rowBytes);
             var prior = y == 0 ? ReadOnlySpan<byte>.Empty : pixels.AsSpan((y - 1) * rowBytes, rowBytes);
@@ -122,7 +124,7 @@ internal static class TestPngReader
             }
         }
 
-        return new Png(width, height, bitDepth, colorType, channels, pixels, chunks);
+        return new Png(width, height, bitDepth, colorType, channels, pixels, chunks, rowFilters);
     }
 
     private static int Paeth(int a, int b, int c)
