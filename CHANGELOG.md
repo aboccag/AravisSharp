@@ -59,6 +59,9 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   Trusted Publishing.
 - Tests open real hardware only when `ARAVIS_TEST_DEVICE_ID` names a device; CI runs the
   whole suite on the Fake camera and smoke-tests the packed NuGet on every platform.
+- CI fails when the packed `.nuspec` declares a NuGet dependency, or when the package-smoke
+  app gets any package other than AravisSharp through it; it builds `AravisSharp.Examples`
+  (Debug: ImageSharp 3.2 refuses a Release build without a license key) before packing (#27).
 - The test suite gives a real camera its settings back when it ends (image region, pixel
   format, acquisition mode, exposure, gain, triggers, GigE packet size, USB3 bandwidth
   limit); it used to leave `Width` at its minimum and `AcquisitionMode` on `SingleFrame` (#21).
