@@ -54,7 +54,7 @@ released together in 0.8.36.1).
 
 1. The test reader, then the converted tests of AC-4 run green on the ImageSharp output first:
    the reader agrees with ImageSharp before the switch (differential proof of AC-1).
-2. `PngEncoderTests` and `Crc32Tests` against stubs that throw: red, executed.
+2. `PngEncoderTests` (encoder and CRC-32) against stubs that throw: red, executed.
 3. Implement; everything green; then break the encoder once (drop the filter byte, corrupt a
    CRC) to show the tests catch it, and restore.
 
