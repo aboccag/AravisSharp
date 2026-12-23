@@ -58,6 +58,9 @@ get another result.
 - CI fails when the packed `.nuspec` declares a NuGet dependency, or when the package-smoke
   app gets any package other than AravisSharp through it; it builds `AravisSharp.Examples`
   (Debug: ImageSharp 3.2 refuses a Release build without a license key) before packing (#27).
+- Packing compares the public API with AravisSharp 0.8.36 on nuget.org and fails on a member
+  removed or changed, or a parameter renamed. The breaks since 0.8.36 are listed in
+  `AravisSharp/CompatibilitySuppressions.xml` and described as breaking in this file (#33).
 - The test suite gives a real camera its settings back when it ends (image region, pixel
   format, acquisition mode, exposure, gain, triggers, GigE packet size, USB3 bandwidth
   limit); it used to leave `Width` near its minimum and `AcquisitionMode` on `SingleFrame` (#21).
