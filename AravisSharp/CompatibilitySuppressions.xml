@@ -31,35 +31,7 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Camera.UvGetBandwidth</Target>
-    <Left>lib/net10.0/AravisSharp.dll</Left>
-    <Right>lib/net10.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Camera.UvGetBandwidthBounds</Target>
-    <Left>lib/net10.0/AravisSharp.dll</Left>
-    <Right>lib/net10.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Camera.UvSetBandwidth(System.Int32)</Target>
-    <Left>lib/net10.0/AravisSharp.dll</Left>
-    <Right>lib/net10.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:AravisSharp.Native.AravisNative.arv_camera_gv_auto_packet_size(System.IntPtr,System.IntPtr@)</Target>
-    <Left>lib/net10.0/AravisSharp.dll</Left>
-    <Right>lib/net10.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Native.AravisNative.arv_camera_gv_get_n_network_interfaces(System.IntPtr)</Target>
     <Left>lib/net10.0/AravisSharp.dll</Left>
     <Right>lib/net10.0/AravisSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -73,21 +45,42 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Native.AravisNative.arv_camera_uv_get_bandwidth_bounds(System.IntPtr,System.Int32@,System.Int32@,System.IntPtr@)</Target>
+    <Target>M:AravisSharp.Native.GLibNative.GetEnumProperty(System.IntPtr,System.String,System.IntPtr)</Target>
     <Left>lib/net10.0/AravisSharp.dll</Left>
     <Right>lib/net10.0/AravisSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Native.AravisNative.arv_camera_uv_get_bandwidth(System.IntPtr,System.IntPtr@)</Target>
+    <Target>M:AravisSharp.Native.GLibNative.GetIntProperty(System.IntPtr,System.String)</Target>
     <Left>lib/net10.0/AravisSharp.dll</Left>
     <Right>lib/net10.0/AravisSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Native.AravisNative.arv_camera_uv_set_bandwidth(System.IntPtr,System.Int32,System.IntPtr@)</Target>
+    <Target>M:AravisSharp.Native.GLibNative.GetUIntProperty(System.IntPtr,System.String)</Target>
+    <Left>lib/net10.0/AravisSharp.dll</Left>
+    <Right>lib/net10.0/AravisSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:AravisSharp.Native.GLibNative.SetEnumProperty(System.IntPtr,System.String,System.IntPtr,System.Int32)</Target>
+    <Left>lib/net10.0/AravisSharp.dll</Left>
+    <Right>lib/net10.0/AravisSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:AravisSharp.Native.GLibNative.SetIntProperty(System.IntPtr,System.String,System.Int32)</Target>
+    <Left>lib/net10.0/AravisSharp.dll</Left>
+    <Right>lib/net10.0/AravisSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:AravisSharp.Native.GLibNative.SetUIntProperty(System.IntPtr,System.String,System.UInt32)</Target>
     <Left>lib/net10.0/AravisSharp.dll</Left>
     <Right>lib/net10.0/AravisSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -101,35 +94,7 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Camera.UvGetBandwidth</Target>
-    <Left>lib/net8.0/AravisSharp.dll</Left>
-    <Right>lib/net8.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Camera.UvGetBandwidthBounds</Target>
-    <Left>lib/net8.0/AravisSharp.dll</Left>
-    <Right>lib/net8.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Camera.UvSetBandwidth(System.Int32)</Target>
-    <Left>lib/net8.0/AravisSharp.dll</Left>
-    <Right>lib/net8.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:AravisSharp.Native.AravisNative.arv_camera_gv_auto_packet_size(System.IntPtr,System.IntPtr@)</Target>
-    <Left>lib/net8.0/AravisSharp.dll</Left>
-    <Right>lib/net8.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Native.AravisNative.arv_camera_gv_get_n_network_interfaces(System.IntPtr)</Target>
     <Left>lib/net8.0/AravisSharp.dll</Left>
     <Right>lib/net8.0/AravisSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -143,21 +108,42 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Native.AravisNative.arv_camera_uv_get_bandwidth_bounds(System.IntPtr,System.Int32@,System.Int32@,System.IntPtr@)</Target>
+    <Target>M:AravisSharp.Native.GLibNative.GetEnumProperty(System.IntPtr,System.String,System.IntPtr)</Target>
     <Left>lib/net8.0/AravisSharp.dll</Left>
     <Right>lib/net8.0/AravisSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Native.AravisNative.arv_camera_uv_get_bandwidth(System.IntPtr,System.IntPtr@)</Target>
+    <Target>M:AravisSharp.Native.GLibNative.GetIntProperty(System.IntPtr,System.String)</Target>
     <Left>lib/net8.0/AravisSharp.dll</Left>
     <Right>lib/net8.0/AravisSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:AravisSharp.Native.AravisNative.arv_camera_uv_set_bandwidth(System.IntPtr,System.Int32,System.IntPtr@)</Target>
+    <Target>M:AravisSharp.Native.GLibNative.GetUIntProperty(System.IntPtr,System.String)</Target>
+    <Left>lib/net8.0/AravisSharp.dll</Left>
+    <Right>lib/net8.0/AravisSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:AravisSharp.Native.GLibNative.SetEnumProperty(System.IntPtr,System.String,System.IntPtr,System.Int32)</Target>
+    <Left>lib/net8.0/AravisSharp.dll</Left>
+    <Right>lib/net8.0/AravisSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:AravisSharp.Native.GLibNative.SetIntProperty(System.IntPtr,System.String,System.Int32)</Target>
+    <Left>lib/net8.0/AravisSharp.dll</Left>
+    <Right>lib/net8.0/AravisSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:AravisSharp.Native.GLibNative.SetUIntProperty(System.IntPtr,System.String,System.UInt32)</Target>
     <Left>lib/net8.0/AravisSharp.dll</Left>
     <Right>lib/net8.0/AravisSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -165,62 +151,6 @@
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:AravisSharp.Utilities.ImageHelper.SaveToJpeg(AravisSharp.Buffer,System.String,System.Int32)</Target>
-    <Left>lib/net8.0/AravisSharp.dll</Left>
-    <Right>lib/net8.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0011</DiagnosticId>
-    <Target>F:AravisSharp.ArvBufferPayloadType.H264</Target>
-    <Left>lib/net10.0/AravisSharp.dll</Left>
-    <Right>lib/net10.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0011</DiagnosticId>
-    <Target>F:AravisSharp.ArvBufferPayloadType.Multipart</Target>
-    <Left>lib/net10.0/AravisSharp.dll</Left>
-    <Right>lib/net10.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0011</DiagnosticId>
-    <Target>F:AravisSharp.ArvBufferPayloadType.MultizoneImage</Target>
-    <Left>lib/net10.0/AravisSharp.dll</Left>
-    <Right>lib/net10.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0011</DiagnosticId>
-    <Target>F:AravisSharp.Native.ArvGvIpConfigurationMode.Lla</Target>
-    <Left>lib/net10.0/AravisSharp.dll</Left>
-    <Right>lib/net10.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0011</DiagnosticId>
-    <Target>F:AravisSharp.ArvBufferPayloadType.H264</Target>
-    <Left>lib/net8.0/AravisSharp.dll</Left>
-    <Right>lib/net8.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0011</DiagnosticId>
-    <Target>F:AravisSharp.ArvBufferPayloadType.Multipart</Target>
-    <Left>lib/net8.0/AravisSharp.dll</Left>
-    <Right>lib/net8.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0011</DiagnosticId>
-    <Target>F:AravisSharp.ArvBufferPayloadType.MultizoneImage</Target>
-    <Left>lib/net8.0/AravisSharp.dll</Left>
-    <Right>lib/net8.0/AravisSharp.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0011</DiagnosticId>
-    <Target>F:AravisSharp.Native.ArvGvIpConfigurationMode.Lla</Target>
     <Left>lib/net8.0/AravisSharp.dll</Left>
     <Right>lib/net8.0/AravisSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

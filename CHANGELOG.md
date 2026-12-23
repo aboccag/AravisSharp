@@ -68,13 +68,14 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 - The test suite gives a real camera its settings back when it ends (image region, pixel
   format, acquisition mode, exposure, gain, triggers, GigE packet size, USB3 bandwidth
   limit); it used to leave `Width` at its minimum and `AcquisitionMode` on `SingleFrame` (#21).
-- The GObject property helpers of `GLibNative` (`SetIntProperty`, `SetUIntProperty`,
-  `SetEnumProperty`, `GetIntProperty`, `GetUIntProperty`, `GetEnumProperty`), never
-  released, are internal. The v0.8.36 entry points `g_object_set_int`, `g_object_set_uint`,
+- **Breaking for direct callers of the public `GLibNative` class:** its GObject property
+  helpers (`SetIntProperty`, `SetUIntProperty`, `SetEnumProperty`, `GetIntProperty`,
+  `GetUIntProperty`, `GetEnumProperty`) are internal; use the properties and methods of
+  `Stream`. The entry points of an earlier build, `g_object_set_int`, `g_object_set_uint`,
   `g_object_set_bool`, `g_object_get_int`, `g_object_get_uint` and `g_object_get_bool` are
   back as `[Obsolete]` managed methods with the same signatures, forwarding to the checked
   helpers instead of calling the variadic `g_object_set` / `g_object_get`. They are strict:
-  where v0.8.36's variadic calls converted between int and uint or only logged a GLib
+  where the variadic calls of that build converted between int and uint or only logged a GLib
   warning, they throw `ArgumentException` on an unknown property or a type mismatch and
   `ArgumentOutOfRangeException` on a refused value (#14).
 - The GigE members of `Stream` throw `NotSupportedException` on a stream that is not GigE
@@ -158,18 +159,6 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   `AravisNative.arv_camera_gv_get_packet_size` and
   `AravisNative.arv_camera_gv_auto_packet_size` now return `uint` (they returned `int` and
   `void`); recompile, and prefer `Camera.GvGetPacketSize` (#11).
-- **Breaking:** `Camera.UvGetBandwidth` returns `uint`, `Camera.UvSetBandwidth` takes a `uint`
-  and `Camera.UvGetBandwidthBounds` returns `(uint Min, uint Max)`, as the `guint` of Aravis;
-  they used `int`. `AravisNative.arv_camera_uv_get_bandwidth`, `arv_camera_uv_set_bandwidth`
-  and `arv_camera_uv_get_bandwidth_bounds` change alike. Recompile, and adapt code that stores
-  these values in an `int` (#33).
-- **Breaking:** enum members that did not have the value of the Aravis headers are corrected:
-  `ArvBufferPayloadType.H264` (13 to 8), `MultizoneImage` (18 to 9) and `Multipart` (42 to 10),
-  and `ArvGvIpConfigurationMode.Lla` (4 to 3). Recompile: the compiler copies enum values into
-  the calling assembly. Code that stores or compares the numbers has to change (#33).
-- **Breaking for direct callers of the public `AravisNative` class:**
-  `AravisNative.arv_camera_gv_get_n_network_interfaces` takes the `out IntPtr error` argument
-  of the C function; prefer `Camera.GvGetNetworkInterfaceCount` (#33).
 - Native signatures, ownership and object lifetimes in the binding; the `dup_*` arrays
   are freed once.
 - The `Camera` members that take a feature name throw `ArgumentNullException` on `null`

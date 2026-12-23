@@ -1,7 +1,9 @@
 # CI: check the public API against the published package (#33)
 
 Level: standard (project file and one CI job, no critical zone, no library code). Type: feature.
-Base: local `main` at `8c1b9f2`, which contains #22 and is ahead of `origin/main` (`4fd2d03`).
+Base: `origin/main` at `8c1b9f2`, which contains #22.
+
+**The break table, "76 MB" and the count of 16 below are wrong: see addendum A.**
 
 ## What exists (tried on a copy of `8c1b9f2`, SDK 10.0.116)
 
@@ -66,3 +68,31 @@ now needs nuget.org to serve the baseline.
 
 - 23.12.2026, gate 1, alex: level standard and this spec approved; the eleven breaks missing from
   the changelog are accepted and documented (they correct the binding to the Aravis headers).
+
+## Addendum A (23.12.2026, after the reviews): the baseline was the wrong package
+
+The trials above used the 0.8.36 found in the NuGet cache of the workstation, a private build of an
+earlier commit (`ec7b30b`), not the package of nuget.org (`96eaedb`, 8 MB). The local tag `v0.8.36`
+was stale in the same way. Regenerated with an empty cache and nuget.org as the only source, the list is
+**11 breaks**, once per target framework (22 entries):
+
+| Break | Issue | Described as breaking in CHANGELOG |
+| --- | --- | --- |
+| `GenICamNode` internal, `GenICamNodeType` deleted | #22 | yes |
+| `ImageHelper.SaveToJpeg` removed | #26 | yes |
+| `AravisNative.arv_camera_gv_get_packet_size`, `arv_camera_gv_auto_packet_size`: return type | #11 | yes |
+| `GLibNative.SetIntProperty`, `SetUIntProperty`, `SetEnumProperty`, `GetIntProperty`, `GetUIntProperty`, `GetEnumProperty`: now internal | #14 | **no**, it said "never released" |
+
+The bandwidth members, `arv_camera_gv_get_n_network_interfaces` and the four enum values are not breaks:
+0.8.36 on nuget.org already has them in their current form.
+
+This replaces the table, AC-2 ("exactly the 11 breaks above") and the acceptance of the eleven breaks in
+the gate 1 decision, which was given on the wrong list. Further limits: changed `const` values, default
+arguments and struct field order are not seen.
+
+**To decide (alex):**
+1. The six `GLibNative` helpers: accept and document the break (recommended: raw GObject helpers of the
+   P/Invoke layer, which user code is told not to call), or make them public again?
+2. New guard in `pack` (recommended): fail when nuget.org has a stable version newer than the baseline,
+   other than the one being built. Without it, a baseline forgotten after a release lets members added
+   since 0.8.36 disappear unnoticed.

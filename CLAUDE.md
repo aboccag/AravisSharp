@@ -107,9 +107,11 @@ Package versions mirror the native Aravis target: `v0.8.36` targets `libaravis-0
 
 ### Public API baseline
 
-`dotnet pack` compares the public API with the version of `PackageValidationBaselineVersion` in [AravisSharp.csproj](AravisSharp/AravisSharp.csproj), downloaded from nuget.org, and fails on a removed or changed public member or a renamed parameter (#33). It does not see behaviour changes, additions or removed finalizers.
+`dotnet pack` compares the public API with the version of `PackageValidationBaselineVersion` in [AravisSharp.csproj](AravisSharp/AravisSharp.csproj), and fails on a removed or changed public member or a renamed parameter (#33). It does not see behaviour changes, additions, removed finalizers, changed `const` values, default arguments or struct field order.
 
-- **Accepting a break** is the decider's call. Then regenerate `AravisSharp/CompatibilitySuppressions.xml` with `dotnet pack AravisSharp/AravisSharp.csproj -c Release -p:ApiCompatGenerateSuppressionFile=true -o _packages/`, check that its diff holds only that break, and describe it as breaking in `CHANGELOG.md`. Never regenerate it just to make CI pass.
+The baseline must be the package of nuget.org. NuGet reuses a cached 0.8.36 whatever its source, so a private build of the same version in `~/.nuget/packages` gives false results: use an empty cache and nuget.org only, as below.
+
+- **Accepting a break** is the decider's call. Then regenerate `AravisSharp/CompatibilitySuppressions.xml` with `NUGET_PACKAGES=$(mktemp -d) dotnet pack AravisSharp/AravisSharp.csproj -c Release -p:RestoreSources=https://api.nuget.org/v3/index.json -p:ApiCompatGenerateSuppressionFile=true -o _packages/`, check that its diff holds only that break, and describe it as breaking in `CHANGELOG.md`. Never regenerate it just to make CI pass.
 - **After a release**, once the version is on nuget.org: make it the baseline and delete the suppression file.
 
 ### CI pipeline (`.github/workflows/build-and-publish.yml`)

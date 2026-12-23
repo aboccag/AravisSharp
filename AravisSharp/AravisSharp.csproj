@@ -46,7 +46,7 @@
           Packing compares the public API with this published version (#33) and fails on a removed or
           changed member, or a renamed parameter. Decided breaks are in CompatibilitySuppressions.xml.
           Once a version is on nuget.org, make it the baseline and delete that file. Only when
-          packing: the SDK downloads the baseline package (76 MB) at restore.
+          packing: the SDK downloads the baseline package (8 MB) at restore.
         -->
         <EnablePackageValidation Condition="'$(_IsPacking)' == 'true'">true</EnablePackageValidation>
         <PackageValidationBaselineVersion>0.8.36</PackageValidationBaselineVersion>
