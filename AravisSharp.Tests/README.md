@@ -44,9 +44,10 @@ dotnet test AravisSharp.Tests/ -f net10.0 --filter "FullyQualifiedName~AravisNat
 | `PngEncoderTests.cs` | 25 | The PNG encoder of `ImageHelper.SaveToPng` (#25): CRC-32 check value, colour types 0/2/6, chunk order and IDAT splitting, filter None, guards, refused buffers leave no file; files read back with `TestPngReader.cs` (no ImageSharp) |
 | `PackageDependencyTests.cs` | 3 | The package has no NuGet dependency (#26): no `SixLabors` or `OpenCvSharp` assembly referenced by AravisSharp, no `PackageReference` in `AravisSharp.csproj`, and `ImageHelper`'s public methods are the PNG, PGM and raw exports and the pixel-format helpers, without `SaveToJpeg` (pure, no native library needed) |
 | `BufferAllocationBoundTests.cs` | 8 | The data accessors of `Buffer` bounded by the allocated size (#28), on buffers forged with `ForgedBuffer.cs` (64-bit layout of Aravis 0.8.36): a received size past the allocation (one byte, four times it) refused by `GetData`, `GetDataSpan`, `CopyData`, `CopyDataTo`, `ReadData` and `ReadImage` with both sizes named, the destination of `CopyDataTo` untouched and the reader of `ReadImage` never called; the same bytes as before at and below the allocation; the allocated size kept by a buffer pushed to and popped from a fake-camera stream; a native buffer the binding did not allocate refused; the exports of `ImageHelper` refusing both and leaving no file |
-| **Total** | **418** | per target framework |
+| `PublicSurfaceTests.cs` | 2 | Types no user can reach are not public (#22): `GenICam.GenICamNode` is internal (checked through `typeof`, so a rename fails to compile) and `GenICam.GenICamNodeType` deleted (looked up by name, next to `FeatureType` that must resolve) |
+| **Total** | **420** | per target framework |
 
-Against the fake camera, 387 run and 18 are skipped in Debug, 389 run and 16 are skipped in Release (see below).
+Against the fake camera, 389 run and 18 are skipped in Debug, 391 run and 16 are skipped in Release (see below).
 
 ## Native library
 

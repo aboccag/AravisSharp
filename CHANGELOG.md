@@ -85,9 +85,9 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 - The `NodeMap` feature accessors keep throwing `InvalidOperationException`, now with the
   native error message and an `AravisException` inner exception carrying its domain and
   code (#10).
-- `Camera`, `Device`, `NodeMap`, `GenICamNode`, `Stream` and `Buffer` may be used from
-  several threads. Calls on one camera and on the `Device`, `NodeMap` and `GenICamNode`
-  objects obtained from it are serialised by a lock of the camera (single calls, not
+- `Camera`, `Device`, `NodeMap`, `Stream` and `Buffer` may be used from several threads.
+  Calls on one camera and on the `Device` and `NodeMap` objects obtained from it are
+  serialised by a lock of the camera (single calls, not
   sequences); `Stream` and `Buffer` calls are not serialised. `Dispose()` is atomic and may
   be called from any thread: from that moment every member throws
   `ObjectDisposedException`, calls waiting for the camera's lock give up with it, and the
@@ -123,14 +123,6 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   never disposed is therefore released on the finalizer thread, where Aravis stops its
   stream thread (#7).
 - `Buffer.Dispose()` no longer swallows exceptions (#7).
-- `GenICamNode` members throw `ObjectDisposedException` once its camera or the node itself
-  is disposed (#7).
-- `GenICamNode.IsAvailable`, `IsImplemented`, `IsLocked` and `GetValueAsString` throw
-  `AravisException`, with the domain and code of the native error, instead of dropping the
-  `GError` and returning `false`, `null` or a meaningless value (for a failed read of an
-  integer, float or boolean node, Aravis still formats a string); `GetValueAsString` on a
-  command feature now throws. No public member returns a `GenICamNode` in v0.8.36, so no
-  caller is affected (#20).
 
 ### Removed
 - **Breaking:** the package's dependency on SixLabors.ImageSharp, and
@@ -143,6 +135,14 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   of `ImageHelper.SaveToJpeg(buffer, path, quality)`; it accepts every format
   `PixelConversion.GetDisplayLayout` maps to a layout and writes grey frames as one-channel
   JPEGs. `OpenCvSharpMatExample.cs` shows the same seam for an OpenCV `Mat` (#26, #23).
+- **Breaking** for code that names `GenICamNode` or `GenICamNodeType` (a compile error; an
+  assembly built against 0.8.36 fails when it loads the type): `GenICam.GenICamNode` is
+  internal, and `GenICam.GenICamNodeType` is deleted with the `GenICamNode.NodeType`
+  property, which was always `Unknown`. No user could obtain a
+  `GenICamNode`: its only constructor was internal and no public member returned one.
+  `NodeMap.GetFeatureDetails` (with `FeatureType`) and the typed accessors of `NodeMap`
+  read and write features. Only code that names these types, such as `typeof(GenICamNode)`,
+  has to change (#22; the unreleased #7 and #20 changes to this class are now internal).
 
 ### Fixed
 - The declarations of `arv_camera_gv_get_packet_size` and `arv_camera_gv_auto_packet_size`

@@ -208,7 +208,7 @@ AravisSharp/
 │   └── GErrorStructure.cs     # GError marshalling
 ├── GenICam/
 │   ├── NodeMap.cs             # GenICam feature access (read/write/browse)
-│   ├── GenICamNode.cs         # Individual node wrapper
+│   ├── GenICamNode.cs         # Individual node wrapper (internal)
 │   ├── FeatureDetails.cs      # Feature introspection (type, range, choices)
 │   └── FeatureAccessMode.cs   # RO / RW / WO / NA enums
 ├── Camera.cs                  # High-level camera wrapper
