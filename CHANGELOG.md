@@ -197,9 +197,16 @@ get another result.
   `NotSupportedException` as before, now naming the payload type, and check it before the
   pixel format, so no GLib critical is logged; the same for a buffer with no part.
   `Buffer.ReadImage` throws `InvalidOperationException` naming the reason (#24).
-- Known limit, not fixed (#28): the received size that bounds `ReadImage`, as it bounds
-  `GetData` and `CopyData`, is not capped by Aravis at the buffer's allocation on GigE
-  multipart, so a faulty device can make them read past the buffer.
+- **Breaking:** the buffer data accessors no longer read past the buffer's allocation (#28). Aravis does
+  not cap the received size by the allocation on GigE multipart (distinct packets that
+  carry the same offset are all counted; an ordinary packet resend is not), so a faulty device
+  could complete a frame larger than its buffer.
+  `Buffer.GetData`, `GetDataSpan`, `CopyData`, `CopyDataTo`, `ReadImage` and the exports of
+  `ImageHelper` now check the received size against the size the binding allocated, recorded
+  on the native buffer (GObject data) so that it survives a push to and pop from a stream,
+  and throw `InvalidOperationException` naming both sizes when it is larger: nothing is
+  handed out, copied or written. A native buffer the binding did not allocate (none reaches
+  a `Buffer` through the public API) is refused the same way.
 
 ## [0.8.36] - 2026-09-30
 

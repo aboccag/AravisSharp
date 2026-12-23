@@ -21,6 +21,20 @@ public static class GLibNative
     [DllImport(GObjectLibraryName, CallingConvention = CallingConvention.Cdecl)]
     public static extern void g_object_unref(IntPtr obj);
 
+    /// <summary>
+    /// Attaches <paramref name="data"/> to <paramref name="obj"/> under <paramref name="key"/>
+    /// (no destroy notify: a plain value, not a pointer to free). GLib keeps its own copy of the
+    /// key (a quark). No reference count changes.
+    /// </summary>
+    [DllImport(GObjectLibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void g_object_set_data(IntPtr obj,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string key, IntPtr data);
+
+    /// <summary>The value attached to <paramref name="obj"/> under <paramref name="key"/>, or NULL when there is none.</summary>
+    [DllImport(GObjectLibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr g_object_get_data(IntPtr obj,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string key);
+
     // --- GObject type introspection (libgobject-2.0) ---
 
     /// <summary>
