@@ -55,3 +55,8 @@ Integration after #33, whose branch edits the same changelog entry.
    test reviews, red team. (a, recommended) *Standard*: the change only deletes managed methods
    that no code calls and no published version contains; no native declaration in use, handle or
    lifetime is touched. (b) *Complete*.
+
+## Gate 1 (alex, 2026-12-23)
+
+Spec and plan approved, level standard. Question 1: (a), the boolean helpers and their three
+private members are deleted. Question 2: (a), standard.

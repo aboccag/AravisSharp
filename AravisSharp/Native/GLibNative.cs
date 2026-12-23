@@ -160,20 +160,12 @@ public static class GLibNative
     [DllImport(GObjectLibraryName, CallingConvention = CallingConvention.Cdecl)]
     public static extern int g_value_get_enum(ref GValue value);
 
-    [DllImport(GObjectLibraryName, CallingConvention = CallingConvention.Cdecl)]
-    private static extern void g_value_set_boolean(ref GValue value, [MarshalAs(UnmanagedType.Bool)] bool v);
-
-    [DllImport(GObjectLibraryName, CallingConvention = CallingConvention.Cdecl)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool g_value_get_boolean(ref GValue value);
-
     // --- Property lookup (libgobject-2.0), through GLib functions only (#14, AC-5) ---
     // GParamSpec, GTypeInstance and GTypeClass are not mirrored: the instance's GType comes
     // from its type name, its class from g_type_class_peek, the property's value type from
     // the GValue that g_param_spec_get_default_value returns (GLib 2.38).
 
     // Fundamental GType ids: G_TYPE_MAKE_FUNDAMENTAL(n) = n << 2 (gobject/gtype.h).
-    private static readonly IntPtr GTypeBoolean = 5 << 2;
     private static readonly IntPtr GTypeEnum = 12 << 2;
     private static readonly IntPtr GTypeObject = 20 << 2;
 
@@ -346,28 +338,6 @@ public static class GLibNative
         ThrowIfNotApplied(obj, propertyName, value, GetEnumProperty(obj, propertyName, enumType), paramName);
     }
 
-    /// <summary>Sets a gboolean property on a GObject, then reads it back.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="obj"/> is zero or <paramref name="propertyName"/> is null.</exception>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not a GObject, or it has no such property, or the property is not a gboolean.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The value read back differs from <paramref name="value"/>: the object refused it (read-only or construct-only property), or the property is write-only: the read-back then logs a GLib "not readable" message and this exception is thrown even if the write was applied.</exception>
-    internal static void SetBoolProperty(IntPtr obj, string propertyName, bool value, string paramName)
-    {
-        CheckPropertyType(obj, propertyName, GTypeBoolean, write: true);
-        var gvalue = new GValue();
-        g_value_init(ref gvalue, GTypeBoolean);
-        try
-        {
-            g_value_set_boolean(ref gvalue, value);
-            g_object_set_property(obj, propertyName, ref gvalue);
-        }
-        finally
-        {
-            g_value_unset(ref gvalue);
-        }
-
-        ThrowIfNotApplied(obj, propertyName, value, GetBoolProperty(obj, propertyName), paramName);
-    }
-
     /// <summary>Gets a gint property from a GObject.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="obj"/> is zero or <paramref name="propertyName"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="obj"/> is not a GObject, or it has no such property, or the property is not a gint.</exception>
@@ -429,121 +399,6 @@ public static class GLibNative
             g_value_unset(ref gvalue);
         }
     }
-
-    /// <summary>Gets a gboolean property from a GObject.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="obj"/> is zero or <paramref name="propertyName"/> is null.</exception>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not a GObject, or it has no such property, or the property is not a gboolean.</exception>
-    internal static bool GetBoolProperty(IntPtr obj, string propertyName)
-    {
-        CheckPropertyType(obj, propertyName, GTypeBoolean, write: false);
-        var gvalue = new GValue();
-        g_value_init(ref gvalue, GTypeBoolean);
-        try
-        {
-            g_object_get_property(obj, propertyName, ref gvalue);
-            return g_value_get_boolean(ref gvalue);
-        }
-        finally
-        {
-            g_value_unset(ref gvalue);
-        }
-    }
-
-    // --- v0.8.36 entry points, kept as managed shims (#14, spec question 3) ---
-    // v0.8.36 declared these as typed DllImports of the variadic g_object_set / g_object_get,
-    // which break on Apple arm64. They now forward to the checked helpers so that assemblies
-    // built against v0.8.36 still bind; the terminator argument is ignored. Like the variadic
-    // call they replace, the int shims also accept an enum property (v0.8.36's Stream set
-    // "socket-buffer" and "packet-resend" through g_object_set_int). They are strict where
-    // v0.8.36 was not: its variadic calls converted between int and uint, and only logged a
-    // GLib warning on an unknown property or a refused value; the shims throw instead.
-
-    private const string LegacyPropertyShimMessage =
-        "Kept for binary compatibility with v0.8.36 only, and stricter than v0.8.36: throws ArgumentException " +
-        "on an unknown property or a type mismatch and ArgumentOutOfRangeException on a refused value. Use the " +
-        "GigE methods of AravisSharp.Stream (SetSocketBufferPolicy, SetSocketBufferSize, SetPacketResend, " +
-        "SetInitialPacketTimeout, SetPacketTimeout, SetFrameRetention).";
-
-    /// <summary>Returns the property's enum GType if it is an enum property, else zero.</summary>
-    private static IntPtr LegacyEnumType(IntPtr obj, string propertyName)
-    {
-        var valueType = LookupPropertyValueType(obj, propertyName);
-        return g_type_fundamental(valueType) == GTypeEnum ? valueType : IntPtr.Zero;
-    }
-
-    /// <summary>
-    /// Sets a gint or enum property; same checks and exceptions as the internal property
-    /// helpers. Stricter than v0.8.36, which converted between int and uint or only logged a
-    /// GLib warning: this throws <see cref="ArgumentException"/> on an unknown property or a
-    /// type mismatch and <see cref="ArgumentOutOfRangeException"/> (ParamName "value") when
-    /// the value read back differs.
-    /// </summary>
-    [Obsolete(LegacyPropertyShimMessage)]
-    public static void g_object_set_int(IntPtr obj, string propertyName, int value, IntPtr terminator)
-    {
-        var enumType = LegacyEnumType(obj, propertyName);
-        if (enumType != IntPtr.Zero)
-            SetEnumProperty(obj, propertyName, enumType, value, nameof(value));
-        else
-            SetIntProperty(obj, propertyName, value, nameof(value));
-    }
-
-    /// <summary>
-    /// Sets a guint property; same checks and exceptions as the internal property
-    /// helpers. Stricter than v0.8.36, which converted between int and uint or only logged a
-    /// GLib warning: this throws <see cref="ArgumentException"/> on an unknown property or a
-    /// type mismatch and <see cref="ArgumentOutOfRangeException"/> (ParamName "value") when
-    /// the value read back differs.
-    /// </summary>
-    [Obsolete(LegacyPropertyShimMessage)]
-    public static void g_object_set_uint(IntPtr obj, string propertyName, uint value, IntPtr terminator)
-        => SetUIntProperty(obj, propertyName, value, nameof(value));
-
-    /// <summary>
-    /// Sets a gboolean property; same checks and exceptions as the internal property
-    /// helpers. Stricter than v0.8.36, which converted between int and uint or only logged a
-    /// GLib warning: this throws <see cref="ArgumentException"/> on an unknown property or a
-    /// type mismatch and <see cref="ArgumentOutOfRangeException"/> (ParamName "value") when
-    /// the value read back differs.
-    /// </summary>
-    [Obsolete(LegacyPropertyShimMessage)]
-    public static void g_object_set_bool(IntPtr obj, string propertyName, bool value, IntPtr terminator)
-        => SetBoolProperty(obj, propertyName, value, nameof(value));
-
-    /// <summary>
-    /// Gets a gint or enum property; same checks and exceptions as the internal property
-    /// helpers. Stricter than v0.8.36, which converted between int and uint or only logged a
-    /// GLib warning: this throws <see cref="ArgumentException"/> on an unknown property or a
-    /// type mismatch.
-    /// </summary>
-    [Obsolete(LegacyPropertyShimMessage)]
-    public static void g_object_get_int(IntPtr obj, string propertyName, out int value, IntPtr terminator)
-    {
-        var enumType = LegacyEnumType(obj, propertyName);
-        value = enumType != IntPtr.Zero
-            ? GetEnumProperty(obj, propertyName, enumType)
-            : GetIntProperty(obj, propertyName);
-    }
-
-    /// <summary>
-    /// Gets a guint property; same checks and exceptions as the internal property
-    /// helpers. Stricter than v0.8.36, which converted between int and uint or only logged a
-    /// GLib warning: this throws <see cref="ArgumentException"/> on an unknown property or a
-    /// type mismatch.
-    /// </summary>
-    [Obsolete(LegacyPropertyShimMessage)]
-    public static void g_object_get_uint(IntPtr obj, string propertyName, out uint value, IntPtr terminator)
-        => value = GetUIntProperty(obj, propertyName);
-
-    /// <summary>
-    /// Gets a gboolean property; same checks and exceptions as the internal property
-    /// helpers. Stricter than v0.8.36, which converted between int and uint or only logged a
-    /// GLib warning: this throws <see cref="ArgumentException"/> on an unknown property or a
-    /// type mismatch.
-    /// </summary>
-    [Obsolete(LegacyPropertyShimMessage)]
-    public static void g_object_get_bool(IntPtr obj, string propertyName, out bool value, IntPtr terminator)
-        => value = GetBoolProperty(obj, propertyName);
 
     // --- Helper methods ---
 

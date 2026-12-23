@@ -93,6 +93,11 @@ have been applied. Documented in the XML docs of the setters; the code is unchan
   forwarding to the checked helpers, with bool helpers added. Replaces: the open questions
   above. Recorded here and on issue #14.
 
+- **23.12.2026, addendum, alex (#36).** The six shims of question 3 and the bool helpers are
+  removed. What this spec calls v0.8.36 is an earlier build: the 0.8.36 published on nuget.org
+  (`96eaedb`) has no such entry points, but does have the six helpers of question 1 as public
+  methods. See `remove-gobject-shims-spec.md`.
+
 ## Plan
 
 1. `AravisSharp.Tests/GioTestNative.cs` ported (GIO constructors bound through the

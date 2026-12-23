@@ -335,8 +335,9 @@ public class Stream : IDisposable
     /// <item>Resend timings at Aravis' defaults: initial packet timeout 1 ms, packet timeout
     /// 20 ms, frame retention 100 ms. A missing packet is requested after 1 ms, then again every
     /// 20 ms, about four times before its frame times out. The initial packet timeout must stay
-    /// well below the frame retention: AravisSharp 0.8.36 set it to 1 s here, so no resend
-    /// request was ever sent and every lost packet turned its frame into a Timeout.</item>
+    /// well below the frame retention: source builds before the published 0.8.36 set it to 1 s
+    /// here, so no resend request was ever sent and every lost packet turned its frame into a
+    /// Timeout.</item>
     /// <item>The packet resend policy is left as Aravis set it from the device's capabilities
     /// (see <see cref="SetPacketResend"/>): forcing Always on a device without packet resend
     /// only makes incomplete frames wait for the frame retention.</item>
