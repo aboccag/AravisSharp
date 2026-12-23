@@ -87,7 +87,6 @@ internal static class GioTestNative
     public static IntPtr g_inet_socket_address_new_from_string(string address, uint port) =>
         InetSocketAddressNewFromString.Value(address, port);
 
-
     /// <summary>
     /// The GParamSpec of the property <paramref name="propertyName"/> of a live GObject's
     /// class (<c>g_object_class_find_property</c> on <c>g_type_class_peek</c> of its type),
