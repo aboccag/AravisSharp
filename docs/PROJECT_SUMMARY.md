@@ -48,7 +48,7 @@ AravisSharp/
 │   │
 │   ├── GenICam/
 │   │   ├── NodeMap.cs              # Feature read/write/browse
-│   │   ├── GenICamNode.cs          # Individual node wrapper
+│   │   ├── GenICamNode.cs          # Individual node wrapper (internal)
 │   │   ├── FeatureDetails.cs       # Feature introspection (type, range, choices)
 │   │   └── FeatureAccessMode.cs    # RO / RW / WO / NA enums
 │   │

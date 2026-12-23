@@ -68,7 +68,7 @@ AravisSharp/
 │   └── GErrorStructure.cs  # GError marshalling struct
 ├── GenICam/          ← GenICam feature access layer
 │   ├── NodeMap.cs          # Read/write/browse all camera features
-│   ├── GenICamNode.cs      # Individual feature node wrapper
+│   ├── GenICamNode.cs      # Individual feature node wrapper (internal; tests reach it through InternalsVisibleTo)
 │   └── FeatureDetails.cs   # Feature introspection (type, range, choices, access mode)
 ├── Camera.cs         ← High-level camera API (most code should use only this)
 ├── CameraDiscovery.cs ← Device enumeration
