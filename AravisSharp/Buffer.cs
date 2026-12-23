@@ -55,7 +55,7 @@ public class Buffer : IDisposable
         }
 
         // Size + 1: NULL (0) is what g_object_get_data answers for a buffer the binding did not
-        // allocate. No allocation reaches UIntPtr.MaxValue bytes (g_malloc aborts first).
+        // allocate. ToUIntPtr caps the size at IntPtr.MaxValue, so + 1 does not wrap.
         using (var lease = AcquireHandle())
             GLibNative.g_object_set_data(lease.Handle, AllocatedSizeKey, unchecked((IntPtr)(nint)((nuint)allocated + 1)));
         _allocatedSize = allocated.ToUInt64();
@@ -418,7 +418,8 @@ public class Buffer : IDisposable
     /// <para>
     /// The view is bounded by the size Aravis reports as received, which is checked first
     /// against the size this binding allocated for the buffer, as in <see cref="GetData"/>:
-    /// every byte handed out lies inside the allocation.
+    /// every byte handed out lies inside the allocation. A refused buffer stays valid: push it
+    /// back to the stream as any other.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="read"/> is null (checked first).</exception>

@@ -202,8 +202,9 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   pixel format, so no GLib critical is logged; the same for a buffer with no part.
   `Buffer.ReadImage` throws `InvalidOperationException` naming the reason (#24).
 - The buffer data accessors no longer read past the buffer's allocation (#28). Aravis does
-  not cap the received size by the allocation on GigE multipart (blocks sent again at one
-  offset are all counted), so a faulty device could complete a frame larger than its buffer.
+  not cap the received size by the allocation on GigE multipart (distinct packets that
+  carry the same offset are all counted; an ordinary packet resend is not), so a faulty device
+  could complete a frame larger than its buffer.
   `Buffer.GetData`, `GetDataSpan`, `CopyData`, `CopyDataTo`, `ReadImage` and the exports of
   `ImageHelper` now check the received size against the size the binding allocated, recorded
   on the native buffer (GObject data) so that it survives a push to and pop from a stream,
