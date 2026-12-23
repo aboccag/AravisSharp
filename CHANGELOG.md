@@ -194,7 +194,7 @@ get another result.
   `NotSupportedException` as before, now naming the payload type, and check it before the
   pixel format, so no GLib critical is logged; the same for a buffer with no part.
   `Buffer.ReadImage` throws `InvalidOperationException` naming the reason (#24).
-- The buffer data accessors no longer read past the buffer's allocation (#28). Aravis does
+- **Breaking:** the buffer data accessors no longer read past the buffer's allocation (#28). Aravis does
   not cap the received size by the allocation on GigE multipart (distinct packets that
   carry the same offset are all counted; an ordinary packet resend is not), so a faulty device
   could complete a frame larger than its buffer.
