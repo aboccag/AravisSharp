@@ -10,13 +10,14 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 
 ## [Unreleased]
 
+Entries compare with 0.8.36 as published on nuget.org (commit `96eaedb`). **Breaking** marks a
+change that can make code that compiled or ran on 0.8.36 fail, get another exception type or
+get another result.
+
 ### Added
 - `ImageHelper.DemosaicBayer8`, and PNG export of `BayerRG8`, `BayerGR8`,
   `BayerGB8` and `BayerBG8` buffers (bilinear demosaicing, a diagnostics path) (#6).
 - XML documentation file shipped in the package (#9).
-- Symbol package (`.snupkg`) and Source Link metadata.
-- Third-party notices, license texts and `aravis-native-versions.txt` in every
-  `runtimes/{rid}/native/` folder; the corresponding sources are attached to each release.
 - `CHANGELOG.md` and `.editorconfig`; the guides moved to `docs/` (#9).
 - `AravisException.Domain` and `AravisException.Code`: the domain (the string of its
   GQuark, such as `arv-device-error-quark`) and code of the native `GError`; both are
@@ -35,53 +36,44 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   (Mono12Packed, Mono10p...) throw `NotSupportedException` (#24).
 
 ### Changed
-- The Aravis bundled with the application is loaded before a system one.
-- `ImageHelper.SaveToPng` and `SaveToPgm` refuse, with `NotSupportedException`,
+- **Breaking:** `ImageHelper.SaveToPng` and `SaveToPgm` refuse, with `NotSupportedException`,
   a buffer whose payload type is an image one (Image, Multipart...) but whose part 0 is not
   a 2D image (a JPEG part, for example); they used to export its bytes as pixels (#24).
 - `ImageHelper.SaveToPgm` creates its file only once the buffer's image has been checked: a
-  refused buffer (short, not an image) leaves no file, where it used to leave an empty or
-  header-only one (#24).
+  refused buffer (short, not an image) leaves no file, where it used to leave a header-only
+  one (#24).
 - `ImageHelper.SaveToPng` writes its PNG with an encoder of the binding (`ZLibStream` from
-  the framework, CRC-32 in the binding), no longer with ImageSharp. Accepted formats, colour
-  types (greyscale, RGB, RGB with alpha for RGBA8 and BGRA8), pixels and exceptions are
-  unchanged; the file has no ancillary chunk (ImageSharp wrote `pHYs`) and every row uses
-  filter type None, so a greyscale file can be larger than before (#25).
-- `Buffer.ReadImage` and the PGM and PNG exports need libaravis 0.8.25 or later
-  (`arv_buffer_get_image_data`; `arv_buffer_get_n_parts` and
-  `arv_buffer_get_part_data_type` date from 0.8.23). The package bundles 0.8.36; an
+  the framework, CRC-32 in the binding), no longer with ImageSharp. For the formats
+  0.8.36 accepted, the colour types (greyscale, RGB, RGB with alpha for RGBA8 and BGRA8) and
+  the pixels are unchanged; the file has no ancillary chunk (ImageSharp wrote `pHYs`) and
+  every row uses filter type None, so a greyscale file can be larger than before (#25).
+- **Breaking** on a system libaravis older than 0.8.25: `Buffer.ReadImage` and the PGM and
+  PNG exports need `arv_buffer_get_image_data` (0.8.25), `arv_buffer_get_n_parts` and
+  `arv_buffer_get_part_data_type` (0.8.23). The package bundles 0.8.36; an
   application on an older system Aravis gets `EntryPointNotFoundException` there (#24).
-- Linux natives are built on Ubuntu 20.04 with libxml2 linked in statically; only
-  `libaravis-0.8.so.0` ships, GLib and libusb come from the distribution.
-- win-x64 natives are built with MSYS2 UCRT64 and need the Universal C Runtime (Windows 10
-  and later) (#16).
-- The binding is licensed under MPL-2.0; packages are published through nuget.org
-  Trusted Publishing.
-- Tests open real hardware only when `ARAVIS_TEST_DEVICE_ID` names a device; CI runs the
-  whole suite on the Fake camera and smoke-tests the packed NuGet on every platform.
+- win-x64 natives are built with MSYS2 UCRT64 instead of MinGW64 and need the Universal C
+  Runtime (Windows 10 and later) (#16).
 - CI fails when the packed `.nuspec` declares a NuGet dependency, or when the package-smoke
   app gets any package other than AravisSharp through it; it builds `AravisSharp.Examples`
   (Debug: ImageSharp 3.2 refuses a Release build without a license key) before packing (#27).
 - The test suite gives a real camera its settings back when it ends (image region, pixel
   format, acquisition mode, exposure, gain, triggers, GigE packet size, USB3 bandwidth
-  limit); it used to leave `Width` at its minimum and `AcquisitionMode` on `SingleFrame` (#21).
-- The GObject property helpers of `GLibNative` (`SetIntProperty`, `SetUIntProperty`,
-  `SetEnumProperty`, `GetIntProperty`, `GetUIntProperty`, `GetEnumProperty`), never
-  released, are internal. The v0.8.36 entry points `g_object_set_int`, `g_object_set_uint`,
-  `g_object_set_bool`, `g_object_get_int`, `g_object_get_uint` and `g_object_get_bool` are
-  back as `[Obsolete]` managed methods with the same signatures, forwarding to the checked
-  helpers instead of calling the variadic `g_object_set` / `g_object_get`. They are strict:
-  where v0.8.36's variadic calls converted between int and uint or only logged a GLib
-  warning, they throw `ArgumentException` on an unknown property or a type mismatch and
+  limit); it used to leave `Width` near its minimum and `AcquisitionMode` on `SingleFrame` (#21).
+- **Breaking for direct callers of the public `GLibNative` class:** its GObject property
+  helpers (`SetIntProperty`, `SetUIntProperty`, `SetEnumProperty`, `GetIntProperty`,
+  `GetUIntProperty`, `GetEnumProperty`) are internal; use the methods of `Stream`.
+  `g_object_set_int`, `g_object_set_uint`, `g_object_set_bool`, `g_object_get_int`,
+  `g_object_get_uint` and `g_object_get_bool`, which 0.8.36 does not contain, are added as
+  `[Obsolete]` managed methods with the signatures they had in source builds before it (tag
+  `v0.1.0`). They throw `ArgumentException` on an unknown property or a type mismatch and
   `ArgumentOutOfRangeException` on a refused value (#14).
-- The GigE members of `Stream` throw `NotSupportedException` on a stream that is not GigE
-  Vision (see `Stream.IsGigEVision`), instead of the unreleased `InvalidOperationException`
-  (#10).
-- `NodeMap.GetFeatureDetails`, `NodeMap.GetFeaturesInCategory` and
+- **Breaking:** the GigE members of `Stream` throw `NotSupportedException` on a stream that is
+  not GigE Vision (see `Stream.IsGigEVision`), instead of `InvalidOperationException` (#10).
+- **Breaking:** `NodeMap.GetFeatureDetails`, `NodeMap.GetFeaturesInCategory` and
   `FeatureDetails.FromNode` no longer swallow every exception: they absorb an Aravis error,
   and a missing entry point of an older system libaravis where they read optional feature
-  metadata; anything else, such as `ObjectDisposedException` on a disposed `Device`,
-  propagates. `NodeMap.GetNode` no longer catches anything (#10).
+  metadata; anything else propagates. `NodeMap.GetNode` no longer catches anything: on a
+  disposed `Device` it throws `ObjectDisposedException`, where it returned `null` (#10).
 - The `NodeMap` feature accessors keep throwing `InvalidOperationException`, now with the
   native error message and an `AravisException` inner exception carrying its domain and
   code (#10).
@@ -94,17 +86,18 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   native object is released once the native calls already in progress have returned. A
   member made of several native calls (`Stream.ConfigureGigEDefaults`, the `Gv*` members,
   `NodeMap.GetFeaturesInCategory`) can throw `ObjectDisposedException` part-way (#7).
-- `Device` and `NodeMap` belong to their `Camera`: they hold no native reference and throw
-  `ObjectDisposedException` once the camera is disposed, so an undisposed `Device` no longer
-  keeps the camera's connection open. `Device.Dispose()` only closes that wrapper, and
+- **Breaking:** `Device` and `NodeMap` belong to their `Camera`: they hold no native
+  reference and throw `ObjectDisposedException` once the camera is disposed, so an undisposed
+  `Device` no longer keeps the camera's connection open. `Device.Dispose()` only closes that wrapper, and
   `NodeMap.Dispose()` does nothing: a node map stays usable until its camera or `Device`
-  is disposed. This
-  replaces the unreleased change that kept a `Device` usable after its camera was disposed;
-  in v0.8.36 such a `Device` used a released native device (#7).
+  is disposed. In 0.8.36 a `Device` held its own native reference and was documented as valid
+  after its camera is disposed: keep the `Camera` undisposed for as long as its `Device` or
+  `NodeMap` is used (#7).
 - `Stream.PopBuffer()` and `Stream.PopBuffer(ulong)` wait in timed native pops of at most
   100 ms: a buffer is still returned as soon as it is ready, and `Stream.Dispose()` called
-  on another thread ends the wait with `ObjectDisposedException` within about 100 ms. The
-  rule documented in #12, not to dispose a stream while a thread waits in a pop, is gone (#7).
+  on another thread ends the wait with `ObjectDisposedException` within about 100 ms. In
+  0.8.36 it released the stream under the waiting call, and a pop without a timeout could
+  wait for good (#7).
 - Of several threads pushing the same `Buffer` with `Stream.PushBuffer`, one queues it and
   the others get `ObjectDisposedException` (#7). A read in progress on another thread when
   the buffer is pushed keeps valid memory but may return a mix of two frames.
@@ -112,16 +105,15 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   steps itself (own stream and buffer, SingleFrame mode or Continuous, start, wait, stop),
   holding the camera's lock only for the setup, start and stop calls. Other threads can use
   the camera while it waits, and `Camera.Dispose()` ends the wait with
-  `ObjectDisposedException`. With `timeoutUs = 0` and the camera's lock held for the whole
-  wait, a `SoftwareTrigger()` sent from another thread used to block for good. A frame that
-  does not arrive in time still throws `AravisException` (#7).
-- The XML documentation of `Buffer.GetData` and `Buffer.GetDataSpan` states that the memory
-  is not pinned once they return: keep the `Buffer` referenced (for example
-  `GC.KeepAlive`) until the last read, or use `CopyData` / `CopyDataTo` (#7).
+  `ObjectDisposedException`. A frame that does not arrive in time still throws
+  `AravisException` (#7).
+- The XML documentation of `Buffer.GetDataSpan` states, as that of `Buffer.GetData` did in
+  0.8.36, that the `Buffer` must stay referenced (for example with `GC.KeepAlive`) until the
+  last read, or `CopyData` / `CopyDataTo` be used instead (#7).
 - `Camera`, `Stream`, `Buffer` and `Device` no longer declare finalizers: an internal
   `SafeHandle` releases the native reference of an abandoned wrapper. A `Stream` that is
-  never disposed is therefore released on the finalizer thread, where Aravis stops its
-  stream thread (#7).
+  never disposed is still released on the finalizer thread, where Aravis stops its stream
+  thread (#7).
 - `Buffer.Dispose()` no longer swallows exceptions (#7).
 
 ### Removed
@@ -155,13 +147,11 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   `AravisNative.arv_camera_gv_get_packet_size` and
   `AravisNative.arv_camera_gv_auto_packet_size` now return `uint` (they returned `int` and
   `void`); recompile, and prefer `Camera.GvGetPacketSize` (#11).
-- Native signatures, ownership and object lifetimes in the binding; the `dup_*` arrays
-  are freed once.
-- The `Camera` members that take a feature name throw `ArgumentNullException` on `null`
-  instead of calling Aravis with it (#12).
-- `Stream.PopBuffer(ulong)` caps its timeout conversion and documents the cap and the
-  disposal rule (#12).
-- A double free of the `GError` when `arv_camera_new` returns null.
+- **Breaking:** the `Camera` members that take a feature name throw `ArgumentNullException` on
+  `null`. They used to call Aravis with it, which logged a GLib CRITICAL and returned 0,
+  `false` or an empty string, or did nothing (#12).
+- The XML documentation of `Stream.PopBuffer(ulong)` states the cap of its timeout, which
+  0.8.36 already applied (#12).
 - A native camera, stream or buffer released twice when `Dispose()` ran on several threads
   at once, and released under a native call still running on another thread (#7).
 - One buffer queued, and later released, twice by concurrent `Stream.PushBuffer` calls,
@@ -169,23 +159,22 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 - `Device.NodeMap` read from several threads at once could create several node maps (#7).
 - `ImageHelper` holds the buffer while it reads its memory, so a `Dispose()` on another
   thread can no longer free the pixels it is converting (#7).
-- GObject property access throws `ArgumentException` on an unknown property or one of
-  another type, instead of a GLib warning and a silent no-op or 0, and reads back each
-  write: a value Aravis refuses (outside the property's range, not an enum member) throws
-  `ArgumentOutOfRangeException` from the GigE setters of `Stream`, naming the setter's
-  parameter (#14).
-- The eleven `Gv*` members of `Camera` throw `NotSupportedException` on a camera that is
-  not GigE Vision (see `Camera.IsGigEVisionDevice`). They used to call Aravis anyway, which
-  logged a GLib CRITICAL and returned 0 or did nothing (#10).
-- `Camera.UvGetBandwidth`, `UvSetBandwidth` and `UvGetBandwidthBounds` throw
+- **Breaking:** the GigE setters of `Stream` read back each write and throw
+  `ArgumentOutOfRangeException`, naming their parameter, on a value Aravis refuses (outside
+  the property's range, such as a socket buffer size below -1, or not an enum member). They
+  used to keep the previous value with only a GLib warning (#14).
+- **Breaking:** the eleven `Gv*` members of `Camera` throw `NotSupportedException` on a camera
+  that is not GigE Vision (see `Camera.IsGigEVisionDevice`). They used to call Aravis anyway, which
+  logged a GLib CRITICAL and returned 0 or empty strings, or did nothing (#10).
+- **Breaking:** `Camera.UvGetBandwidth`, `UvSetBandwidth` and `UvGetBandwidthBounds` throw
   `NotSupportedException` on a camera that is not USB3 Vision (see
   `Camera.IsUSB3VisionDevice`), and `UvIsBandwidthControlAvailable` returns `false` there
   without calling Aravis. They used to call Aravis anyway, which logged a GLib CRITICAL
   and returned 0, or did nothing for the setter (#19).
 - The XML documentation of `Stream.SetSocketBufferSize` and `Stream.ConfigureGigEDefaults`
   states that Linux silently caps the socket buffer at `net.core.rmem_max` (#10).
-- `NodeMap.GetNode` returns `null` for a node the device does not have, checked through
-  `arv_device_get_feature`. It used to return a `FeatureInfo` for any name, because a
+- **Breaking:** `NodeMap.GetNode` returns `null` for a node the device does not have, checked
+  through `arv_device_get_feature`. It used to return a `FeatureInfo` for any name, because a
   failed string read returns `null` rather than throwing; an existing node that is not a
   string (such as `Width`) still gives a `FeatureInfo` with a `null` `Value` (#10).
 - `ImageHelper.SaveToPgm` and `SaveToPng` read the image of part 0
@@ -205,18 +194,33 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   `GetData` and `CopyData`, is not capped by Aravis at the buffer's allocation on GigE
   multipart, so a faulty device can make them read past the buffer.
 
-## [0.8.36] - 2026-08-21
+## [0.8.36] - 2026-09-30
 
-First package version derived from the native Aravis version.
+First version published on nuget.org, and first package version derived from the native
+Aravis version.
 
 ### Added
+- Symbol package (`.snupkg`) and Source Link metadata.
+- Third-party notices and license texts in the package, and `aravis-native-versions.txt` in
+  every `runtimes/{rid}/native/` folder; the corresponding sources are attached to each release.
 - `CLAUDE.md` with build, test and architecture notes.
 
 ### Changed
 - The package version is derived from `AravisNativeVersion` and
   `AravisSharpPatchVersion` in `AravisSharp.csproj`.
+- The Aravis bundled with the application is loaded before a system one.
+- Linux natives are built on Ubuntu 20.04 with libxml2 linked in statically; only
+  `libaravis-0.8.so.0` ships, GLib and libusb come from the distribution.
+- The binding is licensed under MPL-2.0; packages are published through nuget.org
+  Trusted Publishing.
+- Tests open real hardware only when `ARAVIS_TEST_DEVICE_ID` names a device; CI runs the
+  whole suite on the Fake camera and smoke-tests the packed NuGet on every platform.
 
 ### Fixed
+- Native signatures, ownership and object lifetimes in the binding; the arrays returned by
+  the `dup_*` calls are freed.
+- A test freed the `GError` twice when `arv_camera_new` returned null, which crashed the
+  test host.
 - CI check that the `aravis/` submodule matches `AravisNativeVersion` failed
   because of a `sed` delimiter clash.
 - Tests turn auto exposure off before setting an exposure time.
