@@ -42,6 +42,16 @@
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
         <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
 
+        <!--
+          Packing compares the public API with this published version (#33) and fails on a removed or
+          changed member, or a renamed parameter. Decided breaks are in CompatibilitySuppressions.xml.
+          Once a version is on nuget.org, make it the baseline and delete that file. Only when
+          packing: the SDK downloads the baseline package (76 MB) at restore.
+        -->
+        <EnablePackageValidation Condition="'$(_IsPacking)' == 'true'">true</EnablePackageValidation>
+        <PackageValidationBaselineVersion>0.8.36</PackageValidationBaselineVersion>
+        <ApiCompatEnableRuleCannotChangeParameterName>true</ApiCompatEnableRuleCannotChangeParameterName>
+
         <!-- Work around a .NET 10 SDK pack issue where parallel pack target walks can fail without diagnostics. -->
         <BuildInParallel Condition="'$(_IsPacking)' == 'true'">false</BuildInParallel>
     </PropertyGroup>

@@ -62,7 +62,7 @@ now needs nuget.org to serve the baseline.
 - AC-5: `dotnet build` and `dotnet test` do not download the baseline.
 - AC-6: suite and whole workflow green on the clean tree.
 
-## Question for gate 1
+## Decisions
 
-The eleven breaks missing from the changelog: accept and document them (recommended: they correct
-the binding to the Aravis headers), or restore some of the 0.8.36 signatures?
+- 23.12.2026, gate 1, alex: level standard and this spec approved; the eleven breaks missing from
+  the changelog are accepted and documented (they correct the binding to the Aravis headers).

@@ -352,10 +352,13 @@ jobs:
             echo "patch_version=$patch_version"
           } >> "$GITHUB_OUTPUT"
 
+      # Also compares the public API with the published baseline (#33). Set here as well as in the
+      # csproj, whose condition relies on _IsPacking, an internal property of the SDK.
       - name: Pack
         run: |
           dotnet pack AravisSharp/AravisSharp.csproj \
             -c Release \
+            -p:EnablePackageValidation=true \
             -p:Version=${{ steps.ver.outputs.version }} \
             -p:PackageVersion=${{ steps.ver.outputs.version }} \
             -p:AravisSharpPatchVersion=${{ steps.ver.outputs.patch_version }} \

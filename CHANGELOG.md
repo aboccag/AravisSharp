@@ -62,6 +62,9 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
 - CI fails when the packed `.nuspec` declares a NuGet dependency, or when the package-smoke
   app gets any package other than AravisSharp through it; it builds `AravisSharp.Examples`
   (Debug: ImageSharp 3.2 refuses a Release build without a license key) before packing (#27).
+- Packing compares the public API with AravisSharp 0.8.36 on nuget.org and fails on a member
+  removed or changed, or a parameter renamed. The breaks since 0.8.36 are listed in
+  `AravisSharp/CompatibilitySuppressions.xml` and described as breaking in this file (#33).
 - The test suite gives a real camera its settings back when it ends (image region, pixel
   format, acquisition mode, exposure, gain, triggers, GigE packet size, USB3 bandwidth
   limit); it used to leave `Width` at its minimum and `AcquisitionMode` on `SingleFrame` (#21).
@@ -155,6 +158,18 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   `AravisNative.arv_camera_gv_get_packet_size` and
   `AravisNative.arv_camera_gv_auto_packet_size` now return `uint` (they returned `int` and
   `void`); recompile, and prefer `Camera.GvGetPacketSize` (#11).
+- **Breaking:** `Camera.UvGetBandwidth` returns `uint`, `Camera.UvSetBandwidth` takes a `uint`
+  and `Camera.UvGetBandwidthBounds` returns `(uint Min, uint Max)`, as the `guint` of Aravis;
+  they used `int`. `AravisNative.arv_camera_uv_get_bandwidth`, `arv_camera_uv_set_bandwidth`
+  and `arv_camera_uv_get_bandwidth_bounds` change alike. Recompile, and adapt code that stores
+  these values in an `int` (#33).
+- **Breaking:** enum members that did not have the value of the Aravis headers are corrected:
+  `ArvBufferPayloadType.H264` (13 to 8), `MultizoneImage` (18 to 9) and `Multipart` (42 to 10),
+  and `ArvGvIpConfigurationMode.Lla` (4 to 3). Recompile: the compiler copies enum values into
+  the calling assembly. Code that stores or compares the numbers has to change (#33).
+- **Breaking for direct callers of the public `AravisNative` class:**
+  `AravisNative.arv_camera_gv_get_n_network_interfaces` takes the `out IntPtr error` argument
+  of the C function; prefer `Camera.GvGetNetworkInterfaceCount` (#33).
 - Native signatures, ownership and object lifetimes in the binding; the `dup_*` arrays
   are freed once.
 - The `Camera` members that take a feature name throw `ArgumentNullException` on `null`
