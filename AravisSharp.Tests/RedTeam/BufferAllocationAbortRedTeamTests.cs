@@ -28,7 +28,7 @@ public class BufferAllocationAbortRedTeamTests
         "COR_ENABLE_PROFILING", "COR_PROFILER", "MicrosoftInstrumentationEngine_",
     };
 
-    [Fact(Skip = "RT-4: Buffer(IntPtr) with a size g_malloc cannot provide aborts the process (GLib-ERROR, exit 134) instead of throwing; pre-existing, #28 relies on it")]
+    [Fact(Skip = "RT-4: Buffer(IntPtr) with a size g_malloc cannot provide aborts the process (GLib-ERROR, exit 134) instead of throwing; already present before #28, tracked by aboccag/AravisSharp#34")]
     public async Task Buffer_SizeTheMachineCannotAllocate_Throws_ProcessSurvives()
     {
         if (!NativeTestEnvironment.IsAravisAvailable || !Environment.Is64BitProcess)

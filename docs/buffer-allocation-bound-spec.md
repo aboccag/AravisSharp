@@ -131,3 +131,10 @@ buffer of unknown allocated size are refused with `InvalidOperationException`; t
 the `ForgedBuffer` fixture read the received size with `arv_buffer_get_data`, the final assertion
 unchanged; the allocated size is GObject data on the native buffer. No council: no question left
 open.
+
+## Addendum A: RT-4 tracked separately (2026-12-23, alex)
+
+The red team found no defect in the bound. Its one High finding, RT-4, was already present on
+`main`: `new Buffer(size)` aborts the process when `g_malloc` cannot provide the memory. alex
+decided to track it in a separate issue, #34, and to integrate #28 with it open; the RT-4 test
+stays skipped with that issue in its reason.
