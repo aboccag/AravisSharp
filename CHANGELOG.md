@@ -16,7 +16,8 @@ get another result.
 
 ### Added
 - `ImageHelper.DemosaicBayer8`, and PNG export of `BayerRG8`, `BayerGR8`,
-  `BayerGB8` and `BayerBG8` buffers (bilinear demosaicing, a diagnostics path) (#6).
+  `BayerGB8` and `BayerBG8` buffers, which 0.8.36 refused with
+  `NotSupportedException` (bilinear demosaicing, a diagnostics path) (#6).
 - XML documentation file shipped in the package (#9).
 - `CHANGELOG.md` and `.editorconfig`; the guides moved to `docs/` (#9).
 - `AravisException.Domain` and `AravisException.Code`: the domain (the string of its
@@ -38,15 +39,16 @@ get another result.
 ### Changed
 - **Breaking:** `ImageHelper.SaveToPng` and `SaveToPgm` refuse, with `NotSupportedException`,
   a buffer whose payload type is an image one (Image, Multipart...) but whose part 0 is not
-  a 2D image (a JPEG part, for example); they used to export its bytes as pixels (#24).
+  a 2D image: a 3D image, a plane of a planar image or a confidence map. 0.8.36 exported such
+  a part when its pixel format was a supported one; it already refused a JPEG part (#24).
 - `ImageHelper.SaveToPgm` creates its file only once the buffer's image has been checked: a
-  refused buffer (short, not an image) leaves no file, where it used to leave a header-only
-  one (#24).
+  buffer too short for its image leaves no file, where it used to leave a header-only one
+  (#24).
 - `ImageHelper.SaveToPng` writes its PNG with an encoder of the binding (`ZLibStream` from
   the framework, CRC-32 in the binding), no longer with ImageSharp. For the formats
   0.8.36 accepted, the colour types (greyscale, RGB, RGB with alpha for RGBA8 and BGRA8) and
   the pixels are unchanged; the file has no ancillary chunk (ImageSharp wrote `pHYs`) and
-  every row uses filter type None, so a greyscale file can be larger than before (#25).
+  every row uses filter type None, so a file can be larger than before (#25).
 - **Breaking** on a system libaravis older than 0.8.25: `Buffer.ReadImage` and the PGM and
   PNG exports need `arv_buffer_get_image_data` (0.8.25), `arv_buffer_get_n_parts` and
   `arv_buffer_get_part_data_type` (0.8.23). The package bundles 0.8.36; an
@@ -68,7 +70,8 @@ get another result.
   `v0.1.0`). They throw `ArgumentException` on an unknown property or a type mismatch and
   `ArgumentOutOfRangeException` on a refused value (#14).
 - **Breaking:** the GigE members of `Stream` throw `NotSupportedException` on a stream that is
-  not GigE Vision (see `Stream.IsGigEVision`), instead of `InvalidOperationException` (#10).
+  not GigE Vision (see `Stream.IsGigEVision`), instead of `InvalidOperationException`.
+  `ConfigureGigEDefaults` checks the stream before its argument, no longer after (#10).
 - **Breaking:** `NodeMap.GetFeatureDetails`, `NodeMap.GetFeaturesInCategory` and
   `FeatureDetails.FromNode` no longer swallow every exception: they absorb an Aravis error,
   and a missing entry point of an older system libaravis where they read optional feature
@@ -76,7 +79,7 @@ get another result.
   disposed `Device` it throws `ObjectDisposedException`, where it returned `null` (#10).
 - The `NodeMap` feature accessors keep throwing `InvalidOperationException`, now with the
   native error message and an `AravisException` inner exception carrying its domain and
-  code (#10).
+  code; `GetStringFeature` still returns `null` on an error (#10).
 - `Camera`, `Device`, `NodeMap`, `Stream` and `Buffer` may be used from several threads.
   Calls on one camera and on the `Device` and `NodeMap` objects obtained from it are
   serialised by a lock of the camera (single calls, not
@@ -148,8 +151,8 @@ get another result.
   `AravisNative.arv_camera_gv_auto_packet_size` now return `uint` (they returned `int` and
   `void`); recompile, and prefer `Camera.GvGetPacketSize` (#11).
 - **Breaking:** the `Camera` members that take a feature name throw `ArgumentNullException` on
-  `null`. They used to call Aravis with it, which logged a GLib CRITICAL and returned 0,
-  `false` or an empty string, or did nothing (#12).
+  `null`. They used to call Aravis with it, which logged a GLib CRITICAL and returned a
+  default value (such as 0, 1, `false`, an empty string or array), or did nothing (#12).
 - The XML documentation of `Stream.PopBuffer(ulong)` states the cap of its timeout, which
   0.8.36 already applied (#12).
 - A native camera, stream or buffer released twice when `Dispose()` ran on several threads
@@ -179,8 +182,9 @@ get another result.
   string (such as `Width`) still gives a `FeatureInfo` with a `null` `Value` (#10).
 - `ImageHelper.SaveToPgm` and `SaveToPng` read the image of part 0
   (`arv_buffer_get_image_data`), the image that the width, height and pixel format
-  describe, instead of the start of the payload: on a multipart or chunk-data buffer they
-  used to read the wrong bytes. A buffer with no part is refused. They also read the
+  describe, instead of the start of the payload: on a USB3 GenDC buffer, whose image does not
+  start the payload, they used to read the wrong bytes. On the other payloads part 0 starts
+  the payload, and the pixels are unchanged. A buffer with no part is refused. They also read the
   width, height, pixel format and row padding while holding the buffer, together with the
   pixels (#24).
 - The exports read part 0 only up to the data the buffer received: Aravis does not bound a
@@ -219,6 +223,9 @@ Aravis version.
 ### Fixed
 - Native signatures, ownership and object lifetimes in the binding; the arrays returned by
   the `dup_*` calls are freed.
+- `Stream.PopBuffer(ulong)` caps its timeout conversion, which could overflow.
+- `Stream.ConfigureGigEDefaults` sets the initial packet timeout to 1 ms instead of 1 s, which
+  kept Aravis from ever requesting a packet resend.
 - A test freed the `GError` twice when `arv_camera_new` returned null, which crashed the
   test host.
 - CI check that the `aravis/` submodule matches `AravisNativeVersion` failed
