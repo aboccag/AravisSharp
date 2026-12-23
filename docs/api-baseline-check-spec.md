@@ -90,9 +90,16 @@ This replaces the table, AC-2 ("exactly the 11 breaks above") and the acceptance
 the gate 1 decision, which was given on the wrong list. Further limits: changed `const` values, default
 arguments and struct field order are not seen.
 
-**To decide (alex):**
+**Submitted to alex:**
 1. The six `GLibNative` helpers: accept and document the break (recommended: raw GObject helpers of the
    P/Invoke layer, which user code is told not to call), or make them public again?
 2. New guard in `pack` (recommended): fail when nuget.org has a stable version newer than the baseline,
    other than the one being built. Without it, a baseline forgotten after a release lets members added
    since 0.8.36 disappear unnoticed.
+
+Decision (23.12.2026, alex): both approved. The break is accepted and documented; the guard is
+`.github/scripts/verify-api-baseline.sh`, run before `Pack`.
+
+- AC-7: the guard fails on a newer stable version or a baseline absent from nuget.org, and names the
+  version; it passes on the current state and when the only newer version is the one being built.
+  Must not happen: a pre-release, or a failed download, counted as a pass or as a newer version.

@@ -112,7 +112,7 @@ Package versions mirror the native Aravis target: `v0.8.36` targets `libaravis-0
 The baseline must be the package of nuget.org. NuGet reuses a cached 0.8.36 whatever its source, so a private build of the same version in `~/.nuget/packages` gives false results: use an empty cache and nuget.org only, as below.
 
 - **Accepting a break** is the decider's call. Then regenerate `AravisSharp/CompatibilitySuppressions.xml` with `NUGET_PACKAGES=$(mktemp -d) dotnet pack AravisSharp/AravisSharp.csproj -c Release -p:RestoreSources=https://api.nuget.org/v3/index.json -p:ApiCompatGenerateSuppressionFile=true -o _packages/`, check that its diff holds only that break, and describe it as breaking in `CHANGELOG.md`. Never regenerate it just to make CI pass.
-- **After a release**, once the version is on nuget.org: make it the baseline and delete the suppression file.
+- **After a release**, once the version is on nuget.org: make it the baseline and delete the suppression file. Until then `verify-api-baseline.sh` fails the `pack` job.
 
 ### CI pipeline (`.github/workflows/build-and-publish.yml`)
 
