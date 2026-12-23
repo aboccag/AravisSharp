@@ -89,10 +89,10 @@ get another result.
   native object is released once the native calls already in progress have returned. A
   member made of several native calls (`Stream.ConfigureGigEDefaults`, the `Gv*` members,
   `NodeMap.GetFeaturesInCategory`) can throw `ObjectDisposedException` part-way (#7).
-- **Breaking:** `Device` and `NodeMap` belong to their `Camera`: they hold no native
-  reference and throw `ObjectDisposedException` once the camera is disposed, so an undisposed
-  `Device` no longer keeps the camera's connection open. `Device.Dispose()` only closes that wrapper, and
-  `NodeMap.Dispose()` does nothing: a node map stays usable until its camera or `Device`
+- **Breaking:** `Device` and `NodeMap` belong to their `Camera`: they hold no native reference
+  and throw `ObjectDisposedException` once the camera is disposed, so an undisposed `Device`
+  no longer keeps the camera's connection open. `Device.Dispose()` only closes that wrapper,
+  and `NodeMap.Dispose()` does nothing: a node map stays usable until its camera or `Device`
   is disposed. In 0.8.36 a `Device` held its own native reference and was documented as valid
   after its camera is disposed: keep the `Camera` undisposed for as long as its `Device` or
   `NodeMap` is used (#7).
@@ -167,8 +167,8 @@ get another result.
   the property's range, such as a socket buffer size below -1, or not an enum member). They
   used to keep the previous value with only a GLib warning (#14).
 - **Breaking:** the eleven `Gv*` members of `Camera` throw `NotSupportedException` on a camera
-  that is not GigE Vision (see `Camera.IsGigEVisionDevice`). They used to call Aravis anyway, which
-  logged a GLib CRITICAL and returned 0 or empty strings, or did nothing (#10).
+  that is not GigE Vision (see `Camera.IsGigEVisionDevice`). They used to call Aravis anyway,
+  which logged a GLib CRITICAL and returned 0 or empty strings, or did nothing (#10).
 - **Breaking:** `Camera.UvGetBandwidth`, `UvSetBandwidth` and `UvGetBandwidthBounds` throw
   `NotSupportedException` on a camera that is not USB3 Vision (see
   `Camera.IsUSB3VisionDevice`), and `UvIsBandwidthControlAvailable` returns `false` there
