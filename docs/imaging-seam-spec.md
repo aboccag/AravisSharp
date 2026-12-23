@@ -417,3 +417,9 @@ NON VÉRIFIÉ:
   forged buffers and managed memory only. The forged layout is that of 0.8.36 on LP64.
 - K5 test: the release probe can only count a release after it happened, so a callback on a
   released buffer is detected only if the release lands before the callback's check.
+
+## Addendum: RT-2 closed by #28 (2026-12-23)
+
+The residual risk of addendum B (RT-2) no longer holds: #28 bounds every data accessor by the size
+the binding allocated, and the RT-2 test runs without its Skip. See
+`docs/buffer-allocation-bound-spec.md`.

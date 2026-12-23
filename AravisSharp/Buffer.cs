@@ -89,7 +89,7 @@ public class Buffer : IDisposable
         var safeHandle = new GObjectSafeHandle(handle);
         nuint stored;
         using (var lease = safeHandle.Acquire(nameof(Buffer)))
-            stored = (nuint)(nint)GLibNative.g_object_get_data(lease.Handle, AllocatedSizeKey);
+            stored = unchecked((nuint)(nint)GLibNative.g_object_get_data(lease.Handle, AllocatedSizeKey));
         return new Buffer(safeHandle, stored == 0 ? null : (ulong)(stored - 1));
     }
 
@@ -293,14 +293,17 @@ public class Buffer : IDisposable
     /// </para>
     /// <para>
     /// The size is the one Aravis reports as received, checked against the size this binding
-    /// allocated for the buffer.
+    /// allocated for the buffer. A frame refused by that check can still have the status
+    /// <see cref="ArvBufferStatus.Success"/>; its buffer stays valid: push it back to the stream
+    /// as any other, or the stream runs out of buffers.
     /// </para>
     /// </remarks>
     /// <exception cref="ObjectDisposedException">The buffer was disposed or pushed to a stream.</exception>
     /// <exception cref="InvalidOperationException">The received size exceeds the size the binding
     /// allocated for the buffer (Aravis does not cap it on GigE multipart), the buffer was not
     /// allocated by the binding (its allocated size is unknown), or the received size exceeds
-    /// <see cref="int.MaxValue"/> bytes. The message names the sizes; nothing is read.</exception>
+    /// <see cref="int.MaxValue"/> bytes. The message names the received size, and the
+    /// allocated one when it is known; nothing is read.</exception>
     public (IntPtr Data, int Size) GetData()
     {
         using var lease = AcquireHandle();
@@ -330,7 +333,8 @@ public class Buffer : IDisposable
     /// <exception cref="InvalidOperationException">The received size exceeds the size the binding
     /// allocated for the buffer (Aravis does not cap it on GigE multipart), the buffer was not
     /// allocated by the binding (its allocated size is unknown), or the received size exceeds
-    /// <see cref="int.MaxValue"/> bytes. The message names the sizes; nothing is read.</exception>
+    /// <see cref="int.MaxValue"/> bytes. The message names the received size, and the
+    /// allocated one when it is known; nothing is read.</exception>
     public byte[] CopyData() => ReadData(static data => data.ToArray());
 
     /// <summary>
@@ -422,7 +426,7 @@ public class Buffer : IDisposable
     /// <exception cref="InvalidOperationException">The buffer status is not <see cref="ArvBufferStatus.Success"/>; the buffer has no part;
     /// its payload type is not an image one (Image, ExtendedChunkData, Multipart, GenDCContainer) or its part 0 is not a 2D image;
     /// the received size exceeds the size the binding allocated for the buffer, or the buffer was not allocated by the binding
-    /// (the message names the sizes; <paramref name="read"/> is not called); part 0 lies outside the data the buffer received; or its width or height is not positive, its row padding is negative, or its data, bounded by what was received, is shorter than the whole image or larger than <see cref="int.MaxValue"/> bytes.</exception>
+    /// (the message names the received size, and the allocated one when it is known; <paramref name="read"/> is not called); part 0 lies outside the data the buffer received; or its width or height is not positive, its row padding is negative, or its data, bounded by what was received, is shorter than the whole image or larger than <see cref="int.MaxValue"/> bytes.</exception>
     /// <exception cref="NotSupportedException">The pixel format does not have a whole number of bytes per pixel (0 bits, or a packed
     /// format such as Mono12Packed).</exception>
     public unsafe TResult ReadImage<TResult>(ImageViewReader<TResult> read)

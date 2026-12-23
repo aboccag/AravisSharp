@@ -11,6 +11,7 @@ public static class ImageHelper
     /// <summary>
     /// Saves a buffer to a raw binary file
     /// </summary>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, or its data is refused by <see cref="AravisSharp.Buffer.CopyData"/>: its received size exceeds the size the binding allocated for it, that size is unknown, or the data is larger than <see cref="int.MaxValue"/> bytes. No file is created.</exception>
     public static void SaveToRawFile(AravisSharp.Buffer buffer, string filename)
     {
         if (buffer.Status != ArvBufferStatus.Success)
@@ -25,7 +26,7 @@ public static class ImageHelper
     /// <summary>
     /// Saves a buffer to a PGM file (for mono images)
     /// </summary>
-    /// <exception cref="InvalidOperationException">The buffer status is not success, its image lies outside its data, or it holds less than a whole image. No file is created.</exception>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, its received size exceeds the size the binding allocated for it or that size is unknown (see <see cref="AravisSharp.Buffer.GetData"/>), its image lies outside its data, or it holds less than a whole image. No file is created.</exception>
     /// <exception cref="NotSupportedException">The pixel format is not Mono8, or the buffer holds no image (it has no part, its payload type is not an image one, or its part 0 is not a 2D image). No file is created.</exception>
     public static void SaveToPgm(AravisSharp.Buffer buffer, string filename)
     {
@@ -60,7 +61,7 @@ public static class ImageHelper
     /// BayerRG8, BayerGR8, BayerGB8 and BayerBG8, which are demosaiced bilinearly to RGB
     /// (see <see cref="DemosaicBayer8"/>; a diagnostics path with no performance budget).
     /// </summary>
-    /// <exception cref="InvalidOperationException">The buffer status is not success, its image lies outside its data, or it holds less than a whole image.</exception>
+    /// <exception cref="InvalidOperationException">The buffer status is not success, its received size exceeds the size the binding allocated for it or that size is unknown (see <see cref="AravisSharp.Buffer.GetData"/>), its image lies outside its data, or it holds less than a whole image.</exception>
     /// <exception cref="NotSupportedException">Any other pixel format, or a buffer that holds no image (it has no part, its payload type is not an image one, or its part 0 is not a 2D image); <see cref="AravisSharp.Buffer.ReadImage{TResult}"/> throws <see cref="InvalidOperationException"/> for the latter.</exception>
     public static void SaveToPng(AravisSharp.Buffer buffer, string filename)
     {

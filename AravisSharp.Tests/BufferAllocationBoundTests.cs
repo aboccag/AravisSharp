@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using AravisSharp.Native;
+using AravisSharp.Utilities;
 using AravisBuffer = AravisSharp.Buffer;
 
 namespace AravisSharp.Tests;
@@ -89,8 +90,10 @@ public class BufferAllocationBoundTests
                 partSize: received, receivedSize: received);
             int calls = 0;
 
-            Assert.Throws<InvalidOperationException>(() => buffer.ReadImage(view => ++calls));
+            var refused = Assert.Throws<InvalidOperationException>(() => buffer.ReadImage(view => ++calls));
 
+            // The bound refused it, not one of the other checks of ReadImage.
+            Assert.Contains($"more than the {Allocated} bytes allocated", refused.Message, StringComparison.Ordinal);
             Assert.Equal(0, calls);
         }
     }
@@ -168,6 +171,8 @@ public class BufferAllocationBoundTests
             Assert.Contains((payload + 1L).ToString(), refused.Message, StringComparison.Ordinal);
             Assert.Contains(payload.ToString(), refused.Message, StringComparison.Ordinal);
             Assert.Throws<InvalidOperationException>(() => popped.CopyData());
+            refused = Assert.Throws<InvalidOperationException>(() => popped.ReadImage(static view => view.Width));
+            Assert.Contains($"more than the {payload} bytes allocated", refused.Message, StringComparison.Ordinal);
 
             // Leave it as Aravis filled it before the stream finalizes it.
             ForgedBuffer.SetReceivedSize(popped, payload, received);
@@ -190,6 +195,42 @@ public class BufferAllocationBoundTests
 
             Assert.True(thrown is InvalidOperationException,
                 $"{name} on a buffer the binding did not allocate: {thrown?.GetType().Name ?? "no exception"}");
+            Assert.Contains("allocated size is unknown", thrown!.Message, StringComparison.Ordinal);
+        }
+    }
+
+    // --- The exports of ImageHelper inherit the bound ---
+
+    [SixtyFourBitFact]
+    public void Exports_OverReceivedOrUnknownAllocation_RefuseAndLeaveNoFile()
+    {
+        if (!NativeTestEnvironment.IsAravisAvailable)
+            return;
+        var exports = new (string Name, Action<AravisBuffer, string> Save)[]
+        {
+            ("raw", ImageHelper.SaveToRawFile),
+            ("pgm", ImageHelper.SaveToPgm),
+            ("png", ImageHelper.SaveToPng),
+        };
+        foreach (var (name, save) in exports)
+        {
+            foreach (bool known in new[] { true, false })
+            {
+                using var buffer = ForgedBuffer.Create(Allocated, Side, Side,
+                    receivedSize: known ? Allocated + 1 : Allocated, allocatedByTheBinding: known);
+                string path = Path.Combine(Path.GetTempPath(), $"aravissharp-{Guid.NewGuid():N}.{name}");
+                try
+                {
+                    var refused = Assert.Throws<InvalidOperationException>(() => save(buffer, path));
+                    Assert.Contains(known ? $"more than the {Allocated} bytes allocated" : "allocated size is unknown",
+                        refused.Message, StringComparison.Ordinal);
+                    Assert.False(File.Exists(path), $"{name}: a refused buffer left a file");
+                }
+                finally
+                {
+                    File.Delete(path);
+                }
+            }
         }
     }
 
