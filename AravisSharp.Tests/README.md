@@ -43,10 +43,10 @@ dotnet test AravisSharp.Tests/ -f net10.0 --filter "FullyQualifiedName~AravisNat
 | `HeaderPrototypesTests.cs` | 106 | The header reader and comparison rules of `HeaderPrototypes.cs` on synthetic snippets: multi-line `ARV_API` prototypes with comments and attributes, GLib availability macros and parenthesised names, inline bodies, `G_DECLARE_*` and mkenums `get_type` functions, typedef, enum and callback resolution, parameter names, variadic prototypes, prototypes the reader leaves out (unbalanced parentheses, a lowercase `__attribute__`), two different prototypes of one name; accepted and rejected declarations (`int` for `guint`, a 1-byte `bool` for `gboolean`, `uint` for `gsize`, `long` for `glong`, `char`, argument count, missing prototype, the pointee of `out`/`ref`/array parameters, a returned or `out` string, an `arv_*` prototype without `ARV_API`), `LibraryImport` entry points and `MarshalAs`, the allow-list (pure, no header files or native library needed) |
 | `PngEncoderTests.cs` | 25 | The PNG encoder of `ImageHelper.SaveToPng` (#25): CRC-32 check value, colour types 0/2/6, chunk order and IDAT splitting, filter None, guards, refused buffers leave no file; files read back with `TestPngReader.cs` (no ImageSharp) |
 | `PackageDependencyTests.cs` | 3 | The package has no NuGet dependency (#26): no `SixLabors` or `OpenCvSharp` assembly referenced by AravisSharp, no `PackageReference` in `AravisSharp.csproj`, and `ImageHelper`'s public methods are the PNG, PGM and raw exports and the pixel-format helpers, without `SaveToJpeg` (pure, no native library needed) |
-| `PublicSurfaceTests.cs` | 2 | Types no user can reach are not public (#22): `GenICam.GenICamNode` is internal and `GenICam.GenICamNodeType` deleted, both looked up by name so the test compiles either way |
+| `PublicSurfaceTests.cs` | 2 | Types no user can reach are not public (#22): `GenICam.GenICamNode` is internal (checked through `typeof`, so a rename fails to compile) and `GenICam.GenICamNodeType` deleted (looked up by name, next to `FeatureType` that must resolve) |
 | **Total** | **412** | per target framework |
 
-Against the fake camera, 387 run and 18 are skipped in Debug, 389 run and 16 are skipped in Release (see below).
+Against the fake camera, 389 run and 18 are skipped in Debug, 391 run and 16 are skipped in Release (see below).
 
 ## Native library
 

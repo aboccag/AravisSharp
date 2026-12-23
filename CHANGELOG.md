@@ -135,12 +135,14 @@ Package versions mirror the native Aravis version they target (`0.8.36` targets
   of `ImageHelper.SaveToJpeg(buffer, path, quality)`; it accepts every format
   `PixelConversion.GetDisplayLayout` maps to a layout and writes grey frames as one-channel
   JPEGs. `OpenCvSharpMatExample.cs` shows the same seam for an OpenCV `Mat` (#26, #23).
-- `GenICam.GenICamNode` is internal, and `GenICam.GenICamNodeType` is deleted with the
-  `GenICamNode.NodeType` property, which was always `Unknown`. No user could obtain a
+- **Breaking** for code that names `GenICamNode` or `GenICamNodeType` (a compile error; an
+  assembly built against 0.8.36 fails when it loads the type): `GenICam.GenICamNode` is
+  internal, and `GenICam.GenICamNodeType` is deleted with the `GenICamNode.NodeType`
+  property, which was always `Unknown`. No user could obtain a
   `GenICamNode`: its only constructor was internal and no public member returned one.
   `NodeMap.GetFeatureDetails` (with `FeatureType`) and the typed accessors of `NodeMap`
   read and write features. Only code that names these types, such as `typeof(GenICamNode)`,
-  has to change (#22).
+  has to change (#22; the unreleased #7 and #20 changes to this class are now internal).
 
 ### Fixed
 - The declarations of `arv_camera_gv_get_packet_size` and `arv_camera_gv_auto_packet_size`

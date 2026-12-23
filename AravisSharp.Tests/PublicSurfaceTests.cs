@@ -1,3 +1,5 @@
+using AravisSharp.GenICam;
+
 namespace AravisSharp.Tests;
 
 /// <summary>
@@ -7,14 +9,25 @@ namespace AravisSharp.Tests;
 /// </summary>
 public class PublicSurfaceTests
 {
-    [Theory]
-    [InlineData("AravisSharp.GenICam.GenICamNode")]
-    [InlineData("AravisSharp.GenICam.GenICamNodeType")]
-    public void UnreachableGenICamType_IsNotPublic(string typeName)
+    [Fact]
+    public void GenICamNode_IsNotVisibleOutsideTheAssembly()
     {
-        // Looked up by name: the test compiles whether the type is internal or deleted.
-        var type = typeof(Camera).Assembly.GetType(typeName);
+        // typeof, through InternalsVisibleTo: a renamed or deleted class fails to compile here
+        // instead of passing silently.
+        Assert.False(typeof(GenICamNode).IsVisible);
+    }
 
-        Assert.False(type?.IsVisible ?? false, $"{typeName} is still visible outside AravisSharp.");
+    [Fact]
+    public void GenICamNodeType_IsDeleted()
+    {
+        var assembly = typeof(Camera).Assembly;
+
+        // The lookup is by name, so it is checked against a name that must resolve: the
+        // namespace and assembly are the right ones.
+        Assert.NotNull(assembly.GetType("AravisSharp.GenICam.FeatureType"));
+        Assert.Null(assembly.GetType("AravisSharp.GenICam.GenICamNodeType"));
+        // Nor back under another namespace.
+        Assert.DoesNotContain(assembly.GetExportedTypes(),
+            t => t.Name is "GenICamNodeType" or "GenICamNode");
     }
 }
