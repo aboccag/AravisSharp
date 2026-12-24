@@ -66,12 +66,7 @@ get another result.
   limit); it used to leave `Width` near its minimum and `AcquisitionMode` on `SingleFrame` (#21).
 - **Breaking for direct callers of the public `GLibNative` class:** its GObject property
   helpers (`SetIntProperty`, `SetUIntProperty`, `SetEnumProperty`, `GetIntProperty`,
-  `GetUIntProperty`, `GetEnumProperty`) are internal; use the methods of `Stream`.
-  `g_object_set_int`, `g_object_set_uint`, `g_object_set_bool`, `g_object_get_int`,
-  `g_object_get_uint` and `g_object_get_bool`, which 0.8.36 does not contain, are added as
-  `[Obsolete]` managed methods with the signatures they had in source builds before it (tag
-  `v0.1.0`). They throw `ArgumentException` on an unknown property or a type mismatch and
-  `ArgumentOutOfRangeException` on a refused value (#14).
+  `GetUIntProperty`, `GetEnumProperty`) are internal; use the methods of `Stream` (#14).
 - **Breaking:** the GigE members of `Stream` throw `NotSupportedException` on a stream that is
   not GigE Vision (see `Stream.IsGigEVision`), instead of `InvalidOperationException`.
   `ConfigureGigEDefaults` checks the stream before its argument, no longer after (#10).

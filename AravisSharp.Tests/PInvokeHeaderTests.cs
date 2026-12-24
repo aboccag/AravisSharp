@@ -51,10 +51,10 @@ public class PInvokeHeaderTests(ITestOutputHelper output)
         Assert.Contains("arv_camera_new", aravis);
         Assert.Contains("arv_camera_gv_get_packet_size", aravis);
         Assert.Contains("g_object_unref", glib);
-        Assert.Contains("g_value_get_boolean", glib); // private
+        Assert.Contains("g_type_fundamental", glib);  // private
         Assert.Contains("g_quark_to_string", glib);   // internal
-        Assert.True(aravis.Count >= 200, $"{aravis.Count} Aravis declarations, fewer than the 200 of v0.8.36.");
-        Assert.True(glib.Count >= 30, $"{glib.Count} GLib declarations, fewer than the 30 of v0.8.36.");
+        Assert.True(aravis.Count >= 200, $"{aravis.Count} Aravis declarations, fewer than the 200 expected.");
+        Assert.True(glib.Count >= 30, $"{glib.Count} GLib declarations, fewer than the 30 expected.");
         Assert.Equal(aravis.Count, aravis.Distinct().Count());
         Assert.Equal(glib.Count, glib.Distinct().Count());
     }

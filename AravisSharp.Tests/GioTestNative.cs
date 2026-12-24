@@ -60,8 +60,6 @@ internal static class GioTestNative
     private static readonly Lazy<SocketNewFn> SocketNew = new(() => Bind<SocketNewFn>("g_socket_new"));
     private static readonly Lazy<InetSocketAddressNewFromStringFn> InetSocketAddressNewFromString =
         new(() => Bind<InetSocketAddressNewFromStringFn>("g_inet_socket_address_new_from_string"));
-    private static readonly Lazy<StringArgumentFn> InetAddressNewFromString =
-        new(() => Bind<StringArgumentFn>("g_inet_address_new_from_string"));
     private static readonly Lazy<StringArgumentFn> TypeFromName = new(() => BindGObject<StringArgumentFn>("g_type_from_name"));
     private static readonly Lazy<PointerArgumentFn> TypeClassPeek = new(() => BindGObject<PointerArgumentFn>("g_type_class_peek"));
     private static readonly Lazy<PointerArgumentFn> TypeClassRef = new(() => BindGObject<PointerArgumentFn>("g_type_class_ref"));
@@ -88,13 +86,6 @@ internal static class GioTestNative
     /// </summary>
     public static IntPtr g_inet_socket_address_new_from_string(string address, uint port) =>
         InetSocketAddressNewFromString.Value(address, port);
-
-    /// <summary>
-    /// <c>GInetAddress *g_inet_address_new_from_string (const gchar *string)</c>; null if the
-    /// string cannot be parsed. Release with g_object_unref. Its "is-loopback" property is a
-    /// read-only gboolean, so GLib refuses any write.
-    /// </summary>
-    public static IntPtr g_inet_address_new_from_string(string address) => InetAddressNewFromString.Value(address);
 
     /// <summary>
     /// The GParamSpec of the property <paramref name="propertyName"/> of a live GObject's
