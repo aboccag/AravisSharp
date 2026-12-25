@@ -27,6 +27,10 @@ public class BufferMemoryOwnershipTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void DestroyNotifyFn(IntPtr data);
 
+    // size_t malloc_usable_size (void *ptr), malloc.h
+    [DllImport("libc", CallingConvention = CallingConvention.Cdecl)]
+    private static extern nuint malloc_usable_size(IntPtr ptr);
+
     private static readonly ConcurrentQueue<IntPtr> Freed = new();
 
     // Rooted for the life of the process: a native buffer may call it at any later time.
@@ -51,6 +55,21 @@ public class BufferMemoryOwnershipTests
         var thrown = Assert.Throws<AravisException>(() => new AravisBuffer(new IntPtr(long.MaxValue)));
 
         Assert.Contains(long.MaxValue.ToString(), thrown.Message, StringComparison.Ordinal);
+    }
+
+    // Aravis writes up to the size it was given: the allocation must be at least that large.
+    [SixtyFourBitFact]
+    public void Constructor_AllocatesAtLeastTheSizeGivenToAravis()
+    {
+        if (!NativeTestEnvironment.IsAravisAvailable || !OperatingSystem.IsLinux())
+            return;
+        // glibc gives a 4104-byte request exactly 4104 bytes: one byte too few would show.
+        const int size = 4105;
+        using var buffer = new AravisBuffer(size);
+
+        IntPtr data = AssertOwnsItsMemory(buffer, size);
+
+        Assert.True(malloc_usable_size(data) >= size, $"{malloc_usable_size(data)} bytes allocated, {size} declared");
     }
 
     // --- AC-2: freed exactly once, by g_free ---

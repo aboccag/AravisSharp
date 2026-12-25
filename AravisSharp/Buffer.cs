@@ -97,8 +97,9 @@ public class Buffer : IDisposable
         }
         finally
         {
-            // No native buffer took the memory over.
-            if (buffer == IntPtr.Zero)
+            // No native buffer took the memory over. An empty buffer has none, and a g_free that
+            // cannot be loaded would hide the first error.
+            if (buffer == IntPtr.Zero && data != IntPtr.Zero)
                 GLibNative.g_free(data);
         }
 

@@ -1839,6 +1839,7 @@ public class Camera : IDisposable
     /// No frame arrived within <paramref name="timeoutUs"/>, the memory of the payload size the
     /// camera reports could not be allocated, or a native call failed.
     /// </exception>
+    /// <exception cref="OverflowException">The payload size the camera reports is above <see cref="int.MaxValue"/> bytes.</exception>
     /// <exception cref="ObjectDisposedException">The camera was disposed, possibly while this call waited.</exception>
     public Buffer AcquireSingleFrame(ulong timeoutUs = 2_000_000)
     {
