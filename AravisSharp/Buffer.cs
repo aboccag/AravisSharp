@@ -49,6 +49,7 @@ public class Buffer : IDisposable
     /// The system refused the memory. Linux can also grant more memory than it has: a buffer
     /// created without an exception is no proof that the memory is there.
     /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is negative.</exception>
     public Buffer(IntPtr size)
     {
         UIntPtr allocated = ToUIntPtr(size);
@@ -65,6 +66,7 @@ public class Buffer : IDisposable
     /// Creates a new buffer with the specified size in bytes.
     /// </summary>
     /// <exception cref="AravisException">The system refused the memory, see <see cref="Buffer(IntPtr)"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is negative.</exception>
     public Buffer(int size)
         : this(new IntPtr(size))
     {

@@ -104,3 +104,12 @@ No council is planned unless a question stays open after gate 1, as for #28.
 alex approved the spec and the plan as written, Q1 and Q2 as recommended: a refused allocation
 throws `AravisException` with the size in its message, and the memory comes from `g_try_malloc` and
 is freed by `g_free`. No council: no question left open.
+
+## Addendum A: after the reviews (25.12.2026)
+
+- The setup of the RT-4 test changes beyond its `Skip`: its child process runs `dotnet test` in
+  English, because the test looks for the text "Passed!", which is localised (devil's advocate, A1).
+  Its comment says it describes the code before the fix. The assertions are unchanged.
+- Q1 and an absurd payload size: `Camera.GetPayloadSize` is a `uint`, so at most 4 GiB, which a
+  64-bit machine usually grants. The refusal concerns a machine short of memory or a size the
+  application computes. The decision on the exception type stands.

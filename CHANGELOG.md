@@ -204,7 +204,7 @@ get another result.
   a `Buffer` through the public API) is refused the same way.
 - `new Buffer(size)` throws `AravisException`, with the size in its message, when the system
   refuses the memory. It used to abort the process (`GLib-ERROR: failed to allocate`), for
-  example on an absurd payload size reported by a faulty camera. `Camera.AcquireSingleFrame`
+  example on a size computed wrongly, or on a large payload when memory is short. `Camera.AcquireSingleFrame`
   allocates the same way up to 2 GiB; above, it still throws `OverflowException`, now
   documented. The memory now comes from `g_try_malloc` and is still freed by
   `g_free` with the native buffer. Linux can grant more memory than it has, and may still end
