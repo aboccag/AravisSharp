@@ -402,6 +402,27 @@ public class Usb3PushRefusalTests
                 "a block of the application was overwritten"));
             Assert.True(refusal != null,
                 $"Inconclusive: the allocator never gave a known address with other memory in {frames} frames.");
+
+            // The recovery that the refusal advises.
+            stream.Dispose();
+            using var next = camera.CreateStream();
+            for (int i = 0; i < 4; i++)
+                next.PushBuffer(NewBuffer());
+            camera.StartAcquisition();
+            try
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    var buffer = next.PopBuffer(timeoutMs: 5000);
+                    Assert.NotNull(buffer);
+                    Assert.Equal(ArvBufferStatus.Success, buffer.Status);
+                    next.PushBuffer(buffer);
+                }
+            }
+            finally
+            {
+                camera.StopAcquisition();
+            }
         }
         finally
         {

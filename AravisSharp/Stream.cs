@@ -424,11 +424,13 @@ public class Stream : IDisposable
     /// <para>
     /// A refused buffer is not queued and stays open: it still belongs to the caller. Keep a
     /// reference to it: that of <c>PushBuffer(new Buffer(size))</c> is lost, and its memory waits for
-    /// the garbage collector. To go on, push the popped buffer back if it is still open, or create a
-    /// new stream. Allocating again while the refused buffer is open can also work, but each new
-    /// buffer can get the address of another freed one: after many replacements it can take
-    /// hundreds of them. A disposed stream throws <see cref="ObjectDisposedException"/>, which is
-    /// an <see cref="InvalidOperationException"/> too: catch it first.
+    /// the garbage collector. To go on, push the popped buffer back if it is still open. Otherwise stop
+    /// the acquisition, dispose this stream, then create a new one: in that order, since releasing a
+    /// USB3 stream turns the streaming of the camera off. Allocating again while the refused buffer
+    /// is open can also work, but each new buffer can get the address of another freed one: after
+    /// many replacements it can take hundreds of them. A disposed stream throws
+    /// <see cref="ObjectDisposedException"/>, which is an <see cref="InvalidOperationException"/>
+    /// too: catch it first.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="buffer"/> is null.</exception>
