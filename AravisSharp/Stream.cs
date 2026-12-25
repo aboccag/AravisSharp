@@ -57,10 +57,26 @@ public enum ArvGvStreamPacketResend
 /// finalizer thread; Aravis then stops the stream thread there and releases the buffers
 /// still queued.
 /// </para>
+/// <para>
+/// Push popped buffers back instead of replacing them with new ones: a USB3 Vision stream refuses
+/// a new buffer that Aravis would fill in the memory of a freed one, see <see cref="PushBuffer"/>.
+/// </para>
 /// </remarks>
 public class Stream : IDisposable
 {
     private readonly GObjectSafeHandle _safeHandle;
+
+    /// <summary>
+    /// The GType name of the USB3 Vision stream. Looked up by name, because a libaravis built
+    /// without USB does not export <c>arv_uv_stream_get_type</c>.
+    /// </summary>
+    internal const string Usb3StreamTypeName = "ArvUvStream";
+
+    /// <summary>
+    /// What was pushed to a USB3 Vision stream, checked by <see cref="PushBuffer"/> (#38); null on
+    /// any other stream, where every buffer is accepted.
+    /// </summary>
+    internal PushedBufferRecord? PushedBuffers { get; }
 
     /// <summary>The native stream pointer, for tests. Library code takes a lease instead.</summary>
     internal IntPtr Handle
@@ -90,8 +106,10 @@ public class Stream : IDisposable
     }
 
     /// <param name="handle">A stream the caller owns a reference on (<c>transfer full</c>); the wrapper takes it over.</param>
+    /// <param name="pushedBuffers">For tests: applies the USB3 rules of <see cref="PushBuffer"/> to a stream of any type.</param>
+    /// <param name="usb3TypeName">For tests: the GType name on which those rules apply.</param>
     /// <exception cref="ArgumentException"><paramref name="handle"/> is null.</exception>
-    internal Stream(IntPtr handle)
+    internal Stream(IntPtr handle, PushedBufferRecord? pushedBuffers = null, string usb3TypeName = Usb3StreamTypeName)
     {
         if (handle == IntPtr.Zero)
             throw new ArgumentException("A null native stream cannot be wrapped.", nameof(handle));
@@ -102,6 +120,7 @@ public class Stream : IDisposable
             // Don't emit signals by default (we'll use polling)
             using var lease = AcquireHandle();
             AravisNative.arv_stream_set_emit_signals(lease.Handle, false);
+            PushedBuffers = pushedBuffers ?? (IsInstanceOf(usb3TypeName) ? new PushedBufferRecord() : null);
         }
         catch
         {
@@ -109,6 +128,14 @@ public class Stream : IDisposable
             _safeHandle.Dispose();
             throw;
         }
+    }
+
+    // The type is zero when no such stream was ever created in the process: it is registered then.
+    private bool IsInstanceOf(string typeName)
+    {
+        using var lease = AcquireHandle();
+        IntPtr type = GLibNative.TypeFromName(typeName);
+        return type != IntPtr.Zero && GLibNative.g_type_check_instance_is_a(lease.Handle, type);
     }
 
     // === GigE Vision Stream Configuration ===
@@ -386,7 +413,32 @@ public class Stream : IDisposable
     /// (<see cref="Buffer.CopyData"/>, for example) keeps its memory valid, but the stream
     /// thread may already be filling it with a new frame: that read returns a mix of two
     /// frames. Push a buffer only once nothing reads it any more.
+    /// <para>
+    /// <b>Push the popped buffer back; do not dispose it and push a new one.</b> A USB3 Vision
+    /// stream of Aravis remembers the memory of every buffer pushed to it, by native address, until
+    /// the stream is released. A new buffer can get the address of a freed one: Aravis would then
+    /// write the frame into the freed memory. Such a push is refused with
+    /// <see cref="InvalidOperationException"/>. Whether it happens depends on the memory allocator,
+    /// so code that replaces buffers can run for a long time before it does.
+    /// </para>
+    /// <para>
+    /// A refused buffer is not queued and stays open: it still belongs to the caller. Keep a
+    /// reference to it: that of <c>PushBuffer(new Buffer(size))</c> is lost, and its memory waits for
+    /// the garbage collector. To go on, push the popped buffer back if it is still open. Otherwise stop
+    /// the acquisition, dispose this stream, then create a new one: in that order, since releasing a
+    /// USB3 stream turns the streaming of the camera off. Allocating again while the refused buffer
+    /// is open can also work, but each new buffer can get the address of another freed one: after
+    /// many replacements it can take hundreds of them. A disposed stream throws
+    /// <see cref="ObjectDisposedException"/>, which is an <see cref="InvalidOperationException"/>
+    /// too: catch it first.
+    /// </para>
     /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="buffer"/> is null.</exception>
+    /// <exception cref="ArgumentException">The stream is a USB3 Vision one and <paramref name="buffer"/> is empty (a size of 0).</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The stream is a USB3 Vision one, and <paramref name="buffer"/> replaces a freed buffer at the
+    /// same native address, with other memory or another size.
+    /// </exception>
     /// <exception cref="ObjectDisposedException">
     /// The stream is disposed, or <paramref name="buffer"/> was already disposed or pushed. Of
     /// several threads pushing the same buffer at once, one queues it and the others get this
@@ -398,7 +450,7 @@ public class Stream : IDisposable
         if (buffer == null)
             throw new ArgumentNullException(nameof(buffer));
 
-        buffer.PushTo(lease.Handle);
+        buffer.PushTo(lease.Handle, PushedBuffers, nameof(buffer));
     }
 
     /// <summary>

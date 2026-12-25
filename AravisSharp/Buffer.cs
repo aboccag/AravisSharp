@@ -141,17 +141,33 @@ public class Buffer : IDisposable
     /// meanwhile.
     /// </summary>
     /// <param name="streamHandle">A stream pointer the caller holds a lease on.</param>
+    /// <param name="pushedBuffers">What was pushed to that stream, or null when it accepts any buffer.</param>
+    /// <param name="paramName">The caller's parameter that holds this buffer.</param>
+    /// <exception cref="ArgumentException">See <see cref="PushedBufferRecord.ThrowIfRefused"/>: this wrapper stays open.</exception>
+    /// <exception cref="InvalidOperationException">See <see cref="PushedBufferRecord.ThrowIfRefused"/>: this wrapper stays open.</exception>
     /// <exception cref="ObjectDisposedException">
     /// The buffer was already disposed or pushed (only one of several concurrent pushes wins).
     /// </exception>
-    internal void PushTo(IntPtr streamHandle)
+    internal void PushTo(IntPtr streamHandle, PushedBufferRecord? pushedBuffers, string paramName)
     {
         using var lease = AcquireHandle();
+        IntPtr data = IntPtr.Zero;
+        if (pushedBuffers != null)
+        {
+            // The size it returns is the received one, not the allocated one.
+            data = AravisNative.arv_buffer_get_data(lease.Handle, out _);
+            pushedBuffers.ThrowIfRefused(lease.Handle, data, _allocatedSize, paramName);
+        }
+
         if (!_safeHandle.BeginClose())
             throw new ObjectDisposedException(nameof(Buffer));
 
         try
         {
+            // Before the buffer is queued: from then on another thread can pop it, dispose it and
+            // push a new one at its address.
+            pushedBuffers?.Add(lease.Handle, data, _allocatedSize);
+
             // arv_stream_push_buffer takes over a reference (transfer full): give it a new
             // one, so that the wrapper's own reference is still released exactly once, below.
             GLibNative.g_object_ref(lease.Handle);
@@ -627,6 +643,10 @@ public class Buffer : IDisposable
     /// native buffer is released once the calls already in progress have returned. Does
     /// nothing to a buffer that was pushed to a stream: the stream owns it.
     /// </summary>
+    /// <remarks>
+    /// Do not dispose a popped buffer to push a new one in its place while the stream is in use:
+    /// push it back, see <see cref="Stream.PushBuffer"/>.
+    /// </remarks>
     public void Dispose()
     {
         // No catch: g_object_unref reports nothing to catch, and an exception here (a missing

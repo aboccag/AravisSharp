@@ -45,10 +45,11 @@ dotnet test AravisSharp.Tests/ -f net10.0 --filter "FullyQualifiedName~AravisNat
 | `PackageDependencyTests.cs` | 3 | The package has no NuGet dependency (#26): no `SixLabors` or `OpenCvSharp` assembly referenced by AravisSharp, no `PackageReference` in `AravisSharp.csproj`, and `ImageHelper`'s public methods are the PNG, PGM and raw exports and the pixel-format helpers, without `SaveToJpeg` (pure, no native library needed) |
 | `BufferAllocationBoundTests.cs` | 8 | The data accessors of `Buffer` bounded by the allocated size (#28), on buffers forged with `ForgedBuffer.cs` (64-bit layout of Aravis 0.8.36): a received size past the allocation (one byte, four times it) refused by `GetData`, `GetDataSpan`, `CopyData`, `CopyDataTo`, `ReadData` and `ReadImage` with both sizes named, the destination of `CopyDataTo` untouched and the reader of `ReadImage` never called; the same bytes as before at and below the allocation; the allocated size kept by a buffer pushed to and popped from a fake-camera stream; a native buffer the binding did not allocate refused; the exports of `ImageHelper` refusing both and leaving no file |
 | `BufferMemoryOwnershipTests.cs` | 6 | The memory of a buffer (#34), read with the 64-bit layout of Aravis 0.8.36: a size the system refuses throws `AravisException` naming it; the allocation is at least the size given to Aravis (Linux); the memory belongs to the native buffer with `g_free` as its destroy function, and is freed exactly once on `Dispose()`, by the finalizer, by the wrapper popped from a fake-camera stream and by the stream for the buffers left in its queues; `new Buffer(0)` still works. `RedTeam/BufferAllocationAbortRedTeamTests.cs` checks in a child process that the refusal does not abort |
+| `Usb3PushRefusalTests.cs` | 22 | `Stream.PushBuffer` on a USB3 stream (#38), on a fake stream given the record of a USB3 one: a known address with other memory or another size, and an empty buffer, are refused, and the buffer stays open, unqueued and freed once; an accepted push is recorded exactly; popped buffers pushed back are always accepted; concurrent pushes; the detection of a USB3 stream by type name, and that name against the one Aravis registers; a payload size of 0. One test takes the real path on a USB3 camera: it fails as inconclusive when the allocator never causes a refusal |
 | `PublicSurfaceTests.cs` | 8 | The six `g_object_set_*` / `g_object_get_*` shims, absent from the published 0.8.36, stay deleted (#36, 6 cases). Types no user can reach are not public (#22): `GenICam.GenICamNode` is internal (checked through `typeof`, so a rename fails to compile) and `GenICam.GenICamNodeType` deleted (looked up by name, next to `FeatureType` that must resolve) |
-| **Total** | **432** | per target framework |
+| **Total** | **454** | per target framework |
 
-The whole suite, `RedTeam/` and the classes this table does not list included, is 713 tests per target framework: against the fake camera with the Aravis headers present, 695 run and 18 are skipped in Debug; the 2 `[OptimizedNativeFact]` tests also run in Release (see below).
+The whole suite, `RedTeam/` and the classes this table does not list included, is 735 tests per target framework: against the fake camera with the Aravis headers present, 716 run and 19 are skipped in Debug; the 2 `[OptimizedNativeFact]` tests also run in Release (see below).
 
 ## Native library
 
@@ -86,8 +87,9 @@ xUnit v2 can only skip a test from its attribute, when the test is discovered. T
 | `[NativeFact]`, `[NativeTheory]` | `libaravis-0.8` cannot be loaded |
 | `[RealCameraFact("...")]` | the fake camera is used; it has no `AcquisitionFrameCount` or `ExposureAuto` (7 tests) |
 | `[GigECameraFact]` | the test camera is not GigE Vision (3 tests) |
-| `[Usb3CameraFact]` | the test camera is not USB3 Vision (4 tests) |
+| `[Usb3CameraFact]` | the test camera is not USB3 Vision (5 tests) |
 | `[NonGigECameraFact]` | the test camera is GigE Vision (1 test, which checks that GigE-only stream setters throw on other streams) |
+| `[NonUsb3CameraFact]` | the test camera is USB3 Vision (4 tests) |
 | `[OptimizedNativeFact]` (`OptimizedNativeFactAttribute.cs`) | `libaravis-0.8` cannot be loaded, or AravisSharp is built with the JIT optimizer disabled (Debug): the 2 parent tests of `StreamFinalizationDuringPopTests`, since a lifetime defect only exists in optimized code. CI runs them (`-c Release`) |
 | child-only fact (`StreamFinalizationDuringPopTests`) | always, except in the child test host its parent test starts (2 tests) |
 | `[SixtyFourBitFact]` (`SixtyFourBitFactAttribute.cs`) | the process is 32-bit (the tests that pin a 64-bit layout: the `GValue` layout, and the tests on buffers forged by `ForgedBuffer.cs`) |

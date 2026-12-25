@@ -208,12 +208,9 @@ public class ImageAcquisitionTests : IDisposable
             {
                 var buffer = stream.PopBuffer(timeoutMs: 5000);
                 Assert.NotNull(buffer);
-                using (buffer)
-                {
-                    if (buffer.Status == ArvBufferStatus.Success)
-                        successCount++;
-                    stream.PushBuffer(new Buffer((int)_camera.GetPayloadSize()));
-                }
+                if (buffer.Status == ArvBufferStatus.Success)
+                    successCount++;
+                stream.PushBuffer(buffer);
             }
         }
         finally
@@ -230,7 +227,7 @@ public class ImageAcquisitionTests : IDisposable
         const int framesToAcquire = 3;
 
         _camera.SetAcquisitionMode(ArvAcquisitionMode.Continuous);
-        using var stream = CreateStreamWithBuffers(_camera, framesToAcquire + 2, out var payloadSize);
+        using var stream = CreateStreamWithBuffers(_camera, framesToAcquire + 2, out _);
 
         _camera.StartAcquisition();
         try
@@ -239,10 +236,7 @@ public class ImageAcquisitionTests : IDisposable
             {
                 var buffer = stream.PopBuffer(timeoutMs: 5000);
                 if (buffer != null)
-                {
-                    using (buffer)
-                        stream.PushBuffer(new Buffer((int)payloadSize));
-                }
+                    stream.PushBuffer(buffer);
             }
         }
         finally
