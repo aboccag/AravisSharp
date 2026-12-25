@@ -251,3 +251,20 @@ Windows and macOS stay unverified.
 | empty buffer, payload 307200 | memory exhausted at 2 GiB | one failed frame |
 
 The camera settings read back identical after the runs.
+
+## Addendum 2, 25.12.2026: review findings
+
+- **Recovery after a refusal.** One retry can fail too: the next buffer can get the address of another
+  freed one. The rule is to keep every refused buffer open and allocate again until one is accepted, or
+  to recreate the stream. `ObjectDisposedException` derives from `InvalidOperationException`: such a loop
+  must catch it first. The XML documentation says both.
+- **`AcquireSingleFrame`** reads the payload size before it creates the stream, so that a size of 0 throws
+  before Aravis divides by it. Only the size computation is tested: no test camera reports 0.
+- **Direct calls** of the public `AravisNative.arv_stream_push_buffer` are not covered either.
+
+On the emulated camera, with an unmodified 0.8.36, the branch refuses the first or second replacement and
+both empty buffers, with no write outside a live buffer; the control gives 40 good frames of 40.
+
+On the physical camera, with an unmodified 0.8.36, the `[Usb3CameraFact]` test passes 3 runs of 3: the
+refusal comes, no frame before it lacks its image and no block is overwritten. The control gives 30 good
+frames of 30, and the settings read back identical.

@@ -49,7 +49,7 @@ dotnet test AravisSharp.Tests/ -f net10.0 --filter "FullyQualifiedName~AravisNat
 | `PublicSurfaceTests.cs` | 8 | The six `g_object_set_*` / `g_object_get_*` shims, absent from the published 0.8.36, stay deleted (#36, 6 cases). Types no user can reach are not public (#22): `GenICam.GenICamNode` is internal (checked through `typeof`, so a rename fails to compile) and `GenICam.GenICamNodeType` deleted (looked up by name, next to `FeatureType` that must resolve) |
 | **Total** | **451** | per target framework |
 
-The whole suite, `RedTeam/` and the classes this table does not list included, is 713 tests per target framework: against the fake camera with the Aravis headers present, 695 run and 18 are skipped in Debug; the 2 `[OptimizedNativeFact]` tests also run in Release (see below).
+The whole suite, `RedTeam/` and the classes this table does not list included, is 732 tests per target framework: against the fake camera with the Aravis headers present, 712 run and 20 are skipped in Debug; the 2 `[OptimizedNativeFact]` tests also run in Release (see below).
 
 ## Native library
 
@@ -89,6 +89,7 @@ xUnit v2 can only skip a test from its attribute, when the test is discovered. T
 | `[GigECameraFact]` | the test camera is not GigE Vision (3 tests) |
 | `[Usb3CameraFact]` | the test camera is not USB3 Vision (5 tests) |
 | `[NonGigECameraFact]` | the test camera is GigE Vision (1 test, which checks that GigE-only stream setters throw on other streams) |
+| `[NonUsb3CameraFact]` | the test camera is USB3 Vision |
 | `[OptimizedNativeFact]` (`OptimizedNativeFactAttribute.cs`) | `libaravis-0.8` cannot be loaded, or AravisSharp is built with the JIT optimizer disabled (Debug): the 2 parent tests of `StreamFinalizationDuringPopTests`, since a lifetime defect only exists in optimized code. CI runs them (`-c Release`) |
 | child-only fact (`StreamFinalizationDuringPopTests`) | always, except in the child test host its parent test starts (2 tests) |
 | `[SixtyFourBitFact]` (`SixtyFourBitFactAttribute.cs`) | the process is 32-bit (the tests that pin a 64-bit layout: the `GValue` layout, and the tests on buffers forged by `ForgedBuffer.cs`) |
