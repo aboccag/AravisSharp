@@ -4,7 +4,8 @@ using AravisBuffer = AravisSharp.Buffer;
 namespace AravisSharp.Tests.RedTeam;
 
 /// <summary>
-/// Red team of #28 (RT-4): <see cref="AravisBuffer(IntPtr)"/> accepts any non-negative size and
+/// Red team of #28 (RT-4), fixed by #34. What follows describes the constructor before the fix.
+/// <see cref="AravisBuffer(IntPtr)"/> accepts any non-negative size and
 /// passes it to <c>arv_buffer_new_allocate</c>, which allocates with <c>g_malloc</c>
 /// (aravis/src/arvbuffer.c:97). <c>g_malloc</c> never returns NULL: when the allocation fails it
 /// calls <c>g_error</c>, which aborts the process ("GLib-ERROR ... failed to allocate N bytes",
@@ -52,6 +53,8 @@ public class BufferAllocationAbortRedTeamTests
                      .ToList())
             start.Environment.Remove(key);
         start.Environment[ChildEnvironmentVariable] = ChildMarker;
+        // "Passed!" below is a localised text of dotnet test.
+        start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
 
         using var child = Process.Start(start)!;
         var stdout = child.StandardOutput.ReadToEndAsync();
