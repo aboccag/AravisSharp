@@ -1,7 +1,7 @@
 # A USB3 stream must not write into the memory of a freed buffer (#38)
 
 Proposed level: complete (native memory lifetime, critical zone `interop`; concurrent pushes).
-Status: **draft for gate 1**. Frozen once approved; any later change is a dated addendum.
+Status: **approved at gate 1 by alex on 25.12.2026** and frozen; any later change is a dated addendum.
 
 Two parts, for the decider to choose (Q1): **A**, `PushBuffer` refuses what Aravis would write wrongly;
 **F**, the package ships an Aravis with the defect fixed. Recommended: both, A first.
@@ -215,6 +215,13 @@ integration.
   whether F is worth it, and one with the new test before integration.
 - **Q5, if F:** a patch file (recommended) or a public fork.
 
+## Gate 1 decisions (alex, 25.12.2026)
+
+- **Q1:** A under this issue, then F under its own issue.
+- **Q2, Q3:** as recommended.
+- **Q4:** both hardware runs approved.
+- **Q5:** a patch file in this repository.
+
 ## Plan for part A (one implementer, TDD)
 
 1. Red, `test(stream)`: the record class (AC-1, AC-4, AC-6, AC-10), then `PushBuffer` on a fake stream
@@ -227,3 +234,20 @@ integration.
    get a new exception); `AravisSharp.Tests/README.md`.
 5. Whole suite, OCR, C# review, silent-failure hunt, test analysis, red team, emulated camera, hardware
    run if approved, devil's advocate, branch CI, local merge. The push of `main` stays with alex.
+
+## Addendum 1, 25.12.2026: the fixed library on the physical camera
+
+acA2040-90uc on Linux, the binding at `c35a85e` with a libaravis 0.8.36 built with the fix (local clone,
+`4a039662e`), 30 frames per run. This replaces the NON VÉRIFIÉ of the section on the defect for Linux;
+Windows and macOS stay unverified.
+
+| Run | 0.8.36 (#38) | with the fix |
+|---|---|---|
+| buffer pushed back, 4173840 bytes | good | 30 good |
+| replaced, 4173840 bytes | frames stop after 6, `Dispose` does not return | 30 good, disposed |
+| replaced, the application maps memory in between, 4173840 bytes | 18 of 24 "Success" without the image, 2 of 4 blocks overwritten | 30 good, 0 of 4 |
+| replaced, the application allocates in between, 96000 bytes | 26 of 30 "Success" without the image, 4 of 4 blocks overwritten | 30 good, 0 of 4 |
+| empty buffer, payload 480000 | process aborts | one failed frame |
+| empty buffer, payload 307200 | memory exhausted at 2 GiB | one failed frame |
+
+The camera settings read back identical after the runs.
