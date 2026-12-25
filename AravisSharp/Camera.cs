@@ -1847,7 +1847,7 @@ public class Camera : IDisposable
         // still be stopped after Dispose() was called on another thread during the wait.
         using var pin = _safeHandle.Acquire(nameof(Camera));
         using var stream = CreateStream();
-        stream.PushBuffer(new Buffer(checked((int)GetPayloadSize())));
+        stream.PushBuffer(new Buffer(SingleFrameBufferSize(GetPayloadSize())));
         try
         {
             SetAcquisitionMode(ArvAcquisitionMode.SingleFrame);
@@ -1894,6 +1894,8 @@ public class Camera : IDisposable
 
         return buffer ?? throw new AravisException($"No frame arrived within {timeoutUs} µs.");
     }
+
+    internal static int SingleFrameBufferSize(uint payloadSize) => checked((int)payloadSize);
 
     // ARV_GC_ERROR_ENUM_ENTRY_NOT_FOUND, the code on which arv_camera_acquisition falls back
     // to the Continuous acquisition mode.

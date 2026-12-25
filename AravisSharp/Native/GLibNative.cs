@@ -227,6 +227,20 @@ public static class GLibNative
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool g_value_type_compatible(IntPtr srcType, IntPtr destType);
 
+    /// <summary>The GType registered under <paramref name="name"/>, or zero when there is none (yet).</summary>
+    internal static IntPtr TypeFromName(string name)
+    {
+        IntPtr native = Marshal.StringToCoTaskMemUTF8(name);
+        try
+        {
+            return g_type_from_name(native);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(native);
+        }
+    }
+
     private static string TypeName(IntPtr type) =>
         Marshal.PtrToStringUTF8(g_type_name(type)) ?? $"GType {type}";
 

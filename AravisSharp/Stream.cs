@@ -62,6 +62,18 @@ public class Stream : IDisposable
 {
     private readonly GObjectSafeHandle _safeHandle;
 
+    /// <summary>
+    /// The GType name of the USB3 Vision stream. Looked up by name, because a libaravis built
+    /// without USB does not export <c>arv_uv_stream_get_type</c>.
+    /// </summary>
+    internal const string Usb3StreamTypeName = "ArvUvStream";
+
+    /// <summary>
+    /// What was pushed to a USB3 Vision stream, checked by <see cref="PushBuffer"/> (#38); null on
+    /// any other stream, where every buffer is accepted.
+    /// </summary>
+    internal PushedBufferRecord? PushedBuffers { get; }
+
     /// <summary>The native stream pointer, for tests. Library code takes a lease instead.</summary>
     internal IntPtr Handle
     {
@@ -90,8 +102,9 @@ public class Stream : IDisposable
     }
 
     /// <param name="handle">A stream the caller owns a reference on (<c>transfer full</c>); the wrapper takes it over.</param>
+    /// <param name="pushedBuffers">For tests: applies the USB3 rules of <see cref="PushBuffer"/> to a stream of any type.</param>
     /// <exception cref="ArgumentException"><paramref name="handle"/> is null.</exception>
-    internal Stream(IntPtr handle)
+    internal Stream(IntPtr handle, PushedBufferRecord? pushedBuffers = null)
     {
         if (handle == IntPtr.Zero)
             throw new ArgumentException("A null native stream cannot be wrapped.", nameof(handle));
@@ -102,6 +115,7 @@ public class Stream : IDisposable
             // Don't emit signals by default (we'll use polling)
             using var lease = AcquireHandle();
             AravisNative.arv_stream_set_emit_signals(lease.Handle, false);
+            PushedBuffers = pushedBuffers;
         }
         catch
         {

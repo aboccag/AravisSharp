@@ -1,0 +1,344 @@
+using System.Runtime.InteropServices;
+using AravisSharp.Native;
+using AravisBuffer = AravisSharp.Buffer;
+
+namespace AravisSharp.Tests;
+
+/// <summary>
+/// Issue #38 (docs/usb3-push-refusal-spec.md): Aravis keeps the memory of the first buffer it saw
+/// at an address, so <see cref="Stream.PushBuffer"/> refuses, on a USB3 stream, a known address
+/// with other memory, and an empty buffer.
+/// </summary>
+/// <remarks>
+/// CI has no USB3 camera: the tests give a <see cref="PushedBufferRecord"/> to a fake stream, so
+/// that the rules apply to it, and seed it with other memory for the address of a live buffer. No
+/// luck of the allocator is involved. The last test takes the real path, on a USB3 camera.
+/// </remarks>
+[Collection("CameraAcquisition")]
+public class Usb3PushRefusalTests
+{
+    private const int Size = 4096;
+
+    private static IntPtr DataOf(AravisBuffer buffer) => AravisNative.arv_buffer_get_data(buffer.Handle, out _);
+
+    // GObject: GTypeInstance (one pointer), then guint ref_count.
+    private static int RefCount(AravisBuffer buffer) => Marshal.ReadInt32(buffer.Handle, IntPtr.Size);
+
+    private static Stream CreateGuardedStream(Camera camera, PushedBufferRecord record)
+    {
+        IntPtr handle = AravisNative.arv_camera_create_stream(camera.Handle, IntPtr.Zero, IntPtr.Zero, out IntPtr error);
+        Assert.Equal(IntPtr.Zero, error);
+        return new Stream(handle, record);
+    }
+
+    // --- The record alone ---
+
+    [Fact]
+    public void Record_UnknownAddress_IsAccepted()
+    {
+        var record = new PushedBufferRecord();
+        record.Add(0x1000, 0x2000, Size);
+
+        record.ThrowIfRefused(0x1008, 0x3000, 2 * Size, "p");
+    }
+
+    [Fact]
+    public void Record_SameAddressDataAndSize_IsAccepted()
+    {
+        var record = new PushedBufferRecord();
+        record.Add(0x1000, 0x2000, Size);
+
+        record.ThrowIfRefused(0x1000, 0x2000, Size, "p");
+    }
+
+    [Theory]
+    [InlineData(0x3000, 4096)] // other memory
+    [InlineData(0x2000, 4095)] // smaller
+    [InlineData(0x2000, 8192)] // larger
+    [InlineData(0x2000, null)] // unknown size
+    public void Record_KnownAddressWithOtherMemory_IsRefused(int data, int? size)
+    {
+        var record = new PushedBufferRecord();
+        record.Add(0x1000, 0x2000, Size);
+
+        Assert.Throws<InvalidOperationException>(() => record.ThrowIfRefused(0x1000, data, (ulong?)size, "p"));
+    }
+
+    // Aravis keeps the first memory it saw: a later value must not replace it.
+    [Fact]
+    public void Record_KeepsTheFirstValues()
+    {
+        var record = new PushedBufferRecord();
+        record.Add(0x1000, 0x2000, Size);
+
+        record.Add(0x1000, 0x3000, Size);
+
+        Assert.Equal((IntPtr)0x2000, Assert.Single(record.Entries).Value.Data);
+    }
+
+    // --- PushBuffer on a stream with a record ---
+
+    [FakeCameraFact]
+    public void PushBuffer_AcceptedBuffer_IsRecordedExactly()
+    {
+        var record = new PushedBufferRecord();
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        using var stream = CreateGuardedStream(camera, record);
+        var buffer = new AravisBuffer(Size);
+        IntPtr address = buffer.Handle, data = DataOf(buffer);
+
+        stream.PushBuffer(buffer);
+
+        var entry = Assert.Single(record.Entries);
+        Assert.Equal(address, entry.Key);
+        Assert.Equal((data, (ulong?)Size), entry.Value);
+        Assert.Throws<ObjectDisposedException>(() => buffer.Status);
+    }
+
+    [FakeCameraTheory]
+    [InlineData(16, 0)]
+    [InlineData(0, 1)]
+    [InlineData(0, -1)]
+    public void PushBuffer_KnownAddressWithOtherMemory_IsRefusedAndLeavesTheBufferToTheCaller(int dataShift, int sizeShift)
+    {
+        var record = new PushedBufferRecord();
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        using var stream = CreateGuardedStream(camera, record);
+        var buffer = new AravisBuffer(Size);
+        IntPtr address = buffer.Handle;
+        long released = GObjectReleaseProbe.Watch(address);
+        var seeded = (DataOf(buffer) + dataShift, (ulong?)(Size + sizeShift));
+        record.Add(address, seeded.Item1, seeded.Item2);
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => stream.PushBuffer(buffer));
+
+        Assert.IsNotType<ObjectDisposedException>(thrown);
+        Assert.Contains("push", thrown.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(seeded, Assert.Single(record.Entries).Value);
+        _ = buffer.Status;
+        Assert.Equal(1, RefCount(buffer));
+        Assert.Null(stream.TryPopBuffer());
+        Assert.Equal(0, GObjectReleaseProbe.ReleaseCount(released));
+        buffer.Dispose();
+        Assert.Equal(1, GObjectReleaseProbe.ReleaseCount(released));
+    }
+
+    [FakeCameraFact]
+    public void PushBuffer_EmptyBuffer_IsRefusedNamingTheParameter()
+    {
+        var record = new PushedBufferRecord();
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        using var stream = CreateGuardedStream(camera, record);
+        using var buffer = new AravisBuffer(0);
+
+        var thrown = Assert.Throws<ArgumentException>(() => stream.PushBuffer(buffer));
+
+        Assert.Equal("buffer", thrown.ParamName);
+        Assert.Empty(record.Entries);
+        _ = buffer.Status;
+        Assert.Equal(1, RefCount(buffer));
+    }
+
+    [FakeCameraFact]
+    public void PushBuffer_PoppedBufferPushedBack_IsAcceptedEveryTime()
+    {
+        var record = new PushedBufferRecord();
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        CameraTestHelpers.ConfigureForAcquisition(camera);
+        camera.SetAcquisitionMode(ArvAcquisitionMode.Continuous);
+        using var stream = CreateGuardedStream(camera, record);
+        int payload = checked((int)camera.GetPayloadSize());
+        for (int i = 0; i < 3; i++)
+            stream.PushBuffer(new AravisBuffer(payload));
+
+        camera.StartAcquisition();
+        try
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                var buffer = stream.PopBuffer(timeoutMs: 5000);
+                Assert.NotNull(buffer);
+                stream.PushBuffer(buffer);
+            }
+        }
+        finally
+        {
+            camera.StopAcquisition();
+        }
+
+        Assert.Equal(3, record.Entries.Count);
+    }
+
+    [FakeCameraFact]
+    public void PushBuffer_OneBufferFromSeveralThreads_IsQueuedOnce()
+    {
+        const int threads = 8;
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        for (int round = 0; round < 50; round++)
+        {
+            var record = new PushedBufferRecord();
+            using var stream = CreateGuardedStream(camera, record);
+            var buffer = new AravisBuffer(Size);
+            using var start = new Barrier(threads);
+
+            var outcomes = RunThreads(threads, _ =>
+            {
+                start.SignalAndWait();
+                return Record.Exception(() => stream.PushBuffer(buffer));
+            });
+
+            Assert.Single(outcomes, e => e is null);
+            Assert.All(outcomes.Where(e => e is not null), e => Assert.IsType<ObjectDisposedException>(e));
+            Assert.Single(record.Entries);
+        }
+    }
+
+    [FakeCameraFact]
+    public void PushBuffer_DifferentBuffersFromSeveralThreads_AreAllRecordedAndQueued()
+    {
+        const int threads = 4, perThread = 100;
+        var record = new PushedBufferRecord();
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        using var stream = CreateGuardedStream(camera, record);
+
+        var outcomes = RunThreads(threads, _ => Record.Exception(() =>
+        {
+            for (int i = 0; i < perThread; i++)
+                stream.PushBuffer(new AravisBuffer(Size));
+        }));
+
+        Assert.All(outcomes, Assert.Null);
+        Assert.Equal(threads * perThread, record.Entries.Count);
+        // The fake stream thread may hold one while it waits for the next frame.
+        Assert.InRange(stream.GetBufferCounts().InputBuffers, threads * perThread - 1, threads * perThread);
+    }
+
+    // Threads of their own: the pool would start them one by one.
+    private static T[] RunThreads<T>(int count, Func<int, T> body)
+    {
+        var tasks = Enumerable.Range(0, count)
+            .Select(i => Task.Factory.StartNew(() => body(i), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default))
+            .ToArray();
+        Assert.True(Task.WaitAll(tasks, TimeSpan.FromSeconds(30)), "threads did not finish");
+        return tasks.Select(t => t.Result).ToArray();
+    }
+
+    // --- Which streams ---
+
+    [NonUsb3CameraFact]
+    public void CreateStream_NotUsb3_HasNoRecordAndAcceptsAnEmptyBuffer()
+    {
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        using var stream = camera.CreateStream();
+
+        Assert.Null(stream.PushedBuffers);
+        stream.PushBuffer(new AravisBuffer(0));
+    }
+
+    // A wrong name would turn the refusal off without a sign. Fails too on a libaravis built
+    // without USB: neither the package nor the distributions the CI uses ship one.
+    [NativeFact]
+    public void Usb3StreamTypeName_IsTheTypeAravisRegisters()
+    {
+        IntPtr library = NativeLibrary.Load(AravisNative.LibraryName, typeof(AravisNative).Assembly, null);
+        var getType = Marshal.GetDelegateForFunctionPointer<GetTypeFn>(NativeLibrary.GetExport(library, "arv_uv_stream_get_type"));
+        IntPtr expected = getType(); // registers the type
+
+        Assert.NotEqual(IntPtr.Zero, expected);
+        Assert.Equal(expected, GLibNative.TypeFromName(Stream.Usb3StreamTypeName));
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate IntPtr GetTypeFn();
+
+    // --- AcquireSingleFrame ---
+
+    [Fact]
+    public void SingleFrameBufferSize_PayloadOfZero_ThrowsAravisException()
+    {
+        Assert.Throws<AravisException>(() => Camera.SingleFrameBufferSize(0));
+        Assert.Equal(1, Camera.SingleFrameBufferSize(1));
+        Assert.Throws<OverflowException>(() => Camera.SingleFrameBufferSize(uint.MaxValue));
+    }
+
+    // --- The real path ---
+
+    /// <summary>
+    /// Replaces each popped buffer after an allocation of the application, the pattern that
+    /// overwrote that allocation, until a push is refused. Which push it is depends on the
+    /// allocator: without any refusal the test proves nothing, and fails saying so.
+    /// </summary>
+    [Usb3CameraFact]
+    public unsafe void PushBuffer_BuffersReplacedOnAUsb3Camera_IsRefusedBeforeAnyMemoryIsOverwritten()
+    {
+        const int maxFrames = 200, blockCount = 4;
+        const byte sentinel = 0xEE, blockFill = 0xCC;
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        CameraTestHelpers.ConfigureForAcquisition(camera);
+        camera.SetAcquisitionMode(ArvAcquisitionMode.Continuous);
+        int payload = checked((int)camera.GetPayloadSize());
+        var blocks = new List<IntPtr>();
+        AravisBuffer NewBuffer()
+        {
+            var created = new AravisBuffer(payload);
+            new Span<byte>((void*)DataOf(created), payload).Fill(sentinel);
+            return created;
+        }
+
+        try
+        {
+            using var stream = camera.CreateStream();
+            Assert.NotNull(stream.PushedBuffers);
+            for (int i = 0; i < 4; i++)
+                stream.PushBuffer(NewBuffer());
+
+            InvalidOperationException? refusal = null;
+            int frames = 0;
+            camera.StartAcquisition();
+            try
+            {
+                for (; frames < maxFrames && refusal == null; frames++)
+                {
+                    using (var buffer = stream.PopBuffer(timeoutMs: 5000))
+                    {
+                        Assert.NotNull(buffer);
+                        Assert.Equal(ArvBufferStatus.Success, buffer.Status);
+                        Assert.True(new ReadOnlySpan<byte>((void*)DataOf(buffer), payload).IndexOfAnyExcept(sentinel) >= 0,
+                            $"frame {frames} has the status Success, but nothing was written into its buffer");
+                    }
+                    if (blocks.Count < blockCount)
+                    {
+                        IntPtr block = Marshal.AllocHGlobal(payload);
+                        new Span<byte>((void*)block, payload).Fill(blockFill);
+                        blocks.Add(block);
+                    }
+
+                    var replacement = NewBuffer();
+                    try
+                    {
+                        stream.PushBuffer(replacement);
+                    }
+                    catch (InvalidOperationException ex) when (ex is not ObjectDisposedException)
+                    {
+                        refusal = ex;
+                        _ = replacement.Status;
+                        replacement.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                camera.StopAcquisition();
+            }
+
+            Assert.All(blocks, block => Assert.True(new ReadOnlySpan<byte>((void*)block, payload).IndexOfAnyExcept(blockFill) < 0,
+                "a block of the application was overwritten"));
+            Assert.True(refusal != null,
+                $"Inconclusive: the allocator never gave a known address with other memory in {frames} frames.");
+        }
+        finally
+        {
+            blocks.ForEach(Marshal.FreeHGlobal);
+        }
+    }
+}
