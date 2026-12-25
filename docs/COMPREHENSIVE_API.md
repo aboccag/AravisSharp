@@ -196,6 +196,11 @@ for (int i = 0; i < 100; i++)
 camera.StopAcquisition();
 ```
 
+Push the popped buffer back; do not dispose it and push a new one in its place. A USB3 Vision
+stream of Aravis remembers the memory of the buffers it has seen: a new buffer that gets the address
+of a freed one would be filled in the freed memory. `PushBuffer` refuses it with
+`InvalidOperationException`, and an empty buffer with `ArgumentException`.
+
 ### Software Triggered Acquisition
 ```csharp
 using var camera = new Camera(deviceId);

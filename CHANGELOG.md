@@ -209,6 +209,14 @@ get another result.
   documented. The memory now comes from `g_try_malloc` and is still freed by
   `g_free` with the native buffer. Linux can grant more memory than it has, and may still end
   the process when such a buffer is filled (#34).
+- **Breaking:** on a USB3 Vision stream, `Stream.PushBuffer` refuses a buffer that Aravis would
+  fill in the wrong memory: with `InvalidOperationException` when it replaces a freed buffer at the
+  same native address, with other memory or another size, and with `ArgumentException` when it is
+  empty. Aravis wrote such frames into the freed memory, returned them as `Success` without their
+  image, or aborted the process. The refused buffer stays open. Push popped buffers back instead of
+  replacing them (#38).
+- `Camera.AcquireSingleFrame` throws `AravisException` when the camera reports a payload size of 0
+  (#38).
 
 ## [0.8.36] - 2026-09-30
 
