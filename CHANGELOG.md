@@ -202,6 +202,12 @@ get another result.
   and throw `InvalidOperationException` naming both sizes when it is larger: nothing is
   handed out, copied or written. A native buffer the binding did not allocate (none reaches
   a `Buffer` through the public API) is refused the same way.
+- `new Buffer(size)` throws `AravisException`, with the size in its message, when the system
+  refuses the memory. It used to abort the process (`GLib-ERROR: failed to allocate`), for
+  example on an absurd payload size reported by a faulty camera; `Camera.AcquireSingleFrame`
+  allocates the same way. The memory now comes from `g_try_malloc` and is still freed by
+  `g_free` with the native buffer. Linux can grant more memory than it has, and may still end
+  the process when such a buffer is filled (#34).
 
 ## [0.8.36] - 2026-09-30
 
