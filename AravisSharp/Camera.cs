@@ -1846,9 +1846,11 @@ public class Camera : IDisposable
         // Pins the native camera, without its lock, for the whole call: the acquisition can
         // still be stopped after Dispose() was called on another thread during the wait.
         using var pin = _safeHandle.Acquire(nameof(Camera));
+        // Checked first: Aravis divides by the payload size when it creates a USB3 stream.
+        int size = SingleFrameBufferSize(GetPayloadSize());
         using var stream = CreateStream();
-        using (var empty = new Buffer(SingleFrameBufferSize(GetPayloadSize())))
-            stream.PushBuffer(empty);
+        using (var target = new Buffer(size))
+            stream.PushBuffer(target);
         try
         {
             SetAcquisitionMode(ArvAcquisitionMode.SingleFrame);

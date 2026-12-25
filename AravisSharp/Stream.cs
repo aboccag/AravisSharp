@@ -57,6 +57,10 @@ public enum ArvGvStreamPacketResend
 /// finalizer thread; Aravis then stops the stream thread there and releases the buffers
 /// still queued.
 /// </para>
+/// <para>
+/// Push popped buffers back instead of replacing them with new ones: a USB3 Vision stream refuses
+/// a new buffer that Aravis would fill in the memory of a freed one, see <see cref="PushBuffer"/>.
+/// </para>
 /// </remarks>
 public class Stream : IDisposable
 {
@@ -420,8 +424,10 @@ public class Stream : IDisposable
     /// A refused buffer is not queued and stays open: it still belongs to the caller. Keep a
     /// reference to it: that of <c>PushBuffer(new Buffer(size))</c> is lost, and its memory waits for
     /// the garbage collector. To go on, push the popped buffer back if it is still open. Otherwise
-    /// keep the refused buffer open while allocating another one, which then has another address, or
-    /// create a new stream.
+    /// keep every refused buffer open and allocate again until one is accepted, since each can get
+    /// the address of another freed buffer, or create a new stream. A disposed stream throws
+    /// <see cref="ObjectDisposedException"/>, which is an <see cref="InvalidOperationException"/>
+    /// too: catch it first, or such a loop never ends.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="buffer"/> is null.</exception>
