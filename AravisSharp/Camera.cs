@@ -1836,7 +1836,7 @@ public class Camera : IDisposable
     /// </para>
     /// </remarks>
     /// <exception cref="AravisException">
-    /// No frame arrived within <paramref name="timeoutUs"/>, the memory of the payload size the
+    /// No frame arrived within <paramref name="timeoutUs"/>, the camera reports a payload size of 0, the memory of the payload size the
     /// camera reports could not be allocated, or a native call failed.
     /// </exception>
     /// <exception cref="OverflowException">The payload size the camera reports is above <see cref="int.MaxValue"/> bytes.</exception>
@@ -1847,7 +1847,8 @@ public class Camera : IDisposable
         // still be stopped after Dispose() was called on another thread during the wait.
         using var pin = _safeHandle.Acquire(nameof(Camera));
         using var stream = CreateStream();
-        stream.PushBuffer(new Buffer(SingleFrameBufferSize(GetPayloadSize())));
+        using (var empty = new Buffer(SingleFrameBufferSize(GetPayloadSize())))
+            stream.PushBuffer(empty);
         try
         {
             SetAcquisitionMode(ArvAcquisitionMode.SingleFrame);
@@ -1895,7 +1896,11 @@ public class Camera : IDisposable
         return buffer ?? throw new AravisException($"No frame arrived within {timeoutUs} µs.");
     }
 
-    internal static int SingleFrameBufferSize(uint payloadSize) => checked((int)payloadSize);
+    /// <summary>The buffer size for a frame of <paramref name="payloadSize"/> bytes, which a camera must not report as 0.</summary>
+    internal static int SingleFrameBufferSize(uint payloadSize) =>
+        payloadSize == 0
+            ? throw new AravisException("The camera reports a payload size of 0 bytes: it has no frame to send.")
+            : checked((int)payloadSize);
 
     // ARV_GC_ERROR_ENUM_ENTRY_NOT_FOUND, the code on which arv_camera_acquisition falls back
     // to the Continuous acquisition mode.
