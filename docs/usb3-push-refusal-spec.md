@@ -282,3 +282,10 @@ instead of before is not caught reliably. The comment in `Buffer.PushTo` states 
   only the new stream; the XML documentation mentions the other way with its cost.
 - **Held:** 9 configurations of 10000 replacements, twice, on fake streams with real reuse of addresses:
   every refusal agrees with an independent model of the cache.
+
+## Addendum 4, 25.12.2026: devil's advocate
+
+A new stream must be created after the refused one is disposed: releasing a USB3 stream of Aravis turns
+the streaming of the camera off (`arvuvstream.c:983-985`), for a stream created meanwhile too (read, not
+reproduced). The message and the XML documentation give the order, and the `[Usb3CameraFact]` test now
+goes through that recovery.
