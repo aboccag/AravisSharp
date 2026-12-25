@@ -98,3 +98,9 @@ No council is planned unless a question stays open after gate 1, as for #28.
 3. `docs(docs)`: XML documentation of both constructors and of `AcquireSingleFrame`,
    `CHANGELOG.md` (Fixed), `AravisSharp.Tests/README.md`.
 4. Reviews (OCR, C#, silent failures, tests), red team, devil's advocate, branch CI, local merge.
+
+## Gate 1 (25.12.2026)
+
+alex approved the spec and the plan as written, Q1 and Q2 as recommended: a refused allocation
+throws `AravisException` with the size in its message, and the memory comes from `g_try_malloc` and
+is freed by `g_free`. No council: no question left open.
