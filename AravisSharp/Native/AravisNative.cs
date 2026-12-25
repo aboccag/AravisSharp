@@ -389,6 +389,16 @@ public static class AravisNative
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
     public static extern IntPtr arv_buffer_new_allocate(UIntPtr size);
 
+    /// <summary>
+    /// Creates a buffer on <paramref name="preallocated"/> memory, which Aravis does not free.
+    /// When neither is NULL, <paramref name="userDataDestroyFunc"/> is called once with
+    /// <paramref name="userData"/> as the buffer is finalized. With no preallocated memory,
+    /// Aravis allocates it with <c>g_malloc</c>, which aborts the process on failure.
+    /// </summary>
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr arv_buffer_new_full(UIntPtr size, IntPtr preallocated,
+        IntPtr userData, IntPtr userDataDestroyFunc);
+
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
     public static extern ArvBufferStatus arv_buffer_get_status(IntPtr buffer);
 

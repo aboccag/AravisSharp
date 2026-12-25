@@ -42,17 +42,17 @@ public class Buffer : IDisposable
     }
 
     /// <summary>
-    /// Creates a new buffer with the specified size
+    /// Creates a new buffer with the specified size in bytes. Its memory is freed with the native
+    /// buffer, once neither this wrapper nor a stream holds it.
     /// </summary>
+    /// <exception cref="AravisException">
+    /// The system refused the memory. Linux can also grant more memory than it has: a buffer
+    /// created without an exception is no proof that the memory is there.
+    /// </exception>
     public Buffer(IntPtr size)
     {
         UIntPtr allocated = ToUIntPtr(size);
-        _safeHandle = new GObjectSafeHandle(AravisNative.arv_buffer_new_allocate(allocated));
-
-        if (_safeHandle.IsInvalid)
-        {
-            throw new AravisException("Failed to allocate buffer");
-        }
+        _safeHandle = new GObjectSafeHandle(CreateNative(allocated));
 
         // Size + 1: NULL (0) is what g_object_get_data answers for a buffer the binding did not
         // allocate. ToUIntPtr caps the size at IntPtr.MaxValue, so + 1 does not wrap.
@@ -64,9 +64,47 @@ public class Buffer : IDisposable
     /// <summary>
     /// Creates a new buffer with the specified size in bytes.
     /// </summary>
+    /// <exception cref="AravisException">The system refused the memory, see <see cref="Buffer(IntPtr)"/>.</exception>
     public Buffer(int size)
         : this(new IntPtr(size))
     {
+    }
+
+    /// <summary>
+    /// Creates a native buffer that owns <paramref name="size"/> bytes from <c>g_try_malloc</c>
+    /// and frees them with <c>g_free</c> when it is finalized. Aravis would allocate them with
+    /// <c>g_malloc</c>, which aborts the process on failure (#34).
+    /// </summary>
+    private static IntPtr CreateNative(UIntPtr size)
+    {
+        IntPtr data = IntPtr.Zero;
+        IntPtr free = IntPtr.Zero;
+        // For 0 bytes NULL is not a failure: Aravis makes an empty buffer.
+        if (size != UIntPtr.Zero)
+        {
+            // Resolved first: if it throws, there is nothing to free.
+            free = GLibNative.FreeFunction;
+            data = GLibNative.g_try_malloc(size);
+            if (data == IntPtr.Zero)
+                throw new AravisException($"Failed to allocate a buffer of {size} bytes.");
+        }
+
+        IntPtr buffer = IntPtr.Zero;
+        try
+        {
+            // The data is also the user data: Aravis skips the destroy function when that is NULL.
+            buffer = AravisNative.arv_buffer_new_full(size, data, data, free);
+        }
+        finally
+        {
+            // No native buffer took the memory over.
+            if (buffer == IntPtr.Zero)
+                GLibNative.g_free(data);
+        }
+
+        if (buffer == IntPtr.Zero)
+            throw new AravisException($"Failed to create a buffer of {size} bytes.");
+        return buffer;
     }
 
     private Buffer(GObjectSafeHandle safeHandle, ulong? allocatedSize)

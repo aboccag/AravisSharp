@@ -64,6 +64,41 @@ public static class GLibNative
     public static extern void g_free(IntPtr ptr);
 
     /// <summary>
+    /// Allocates memory to free with <see cref="g_free"/>. Returns NULL when it cannot be
+    /// provided, where <c>g_malloc</c> aborts the process, and also for 0 bytes.
+    /// </summary>
+    [DllImport(GLibLibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr g_try_malloc(UIntPtr nBytes);
+
+    private static IntPtr _freeFunction;
+
+    /// <summary>
+    /// The native address of <see cref="g_free"/>, to hand to native code as a
+    /// <c>GDestroyNotify</c>: no managed code runs when the memory is freed. It comes from the
+    /// library the P/Invoke declarations above resolve to, so it matches
+    /// <see cref="g_try_malloc"/>.
+    /// </summary>
+    /// <exception cref="DllNotFoundException">GLib cannot be loaded.</exception>
+    /// <exception cref="EntryPointNotFoundException">The library has no <c>g_free</c>.</exception>
+    internal static IntPtr FreeFunction
+    {
+        get
+        {
+            // Two threads may both resolve it: they get the same address.
+            if (_freeFunction == IntPtr.Zero)
+            {
+                var assembly = typeof(GLibNative).Assembly;
+                var glib = AravisLibrary.ResolveDllImport(GLibLibraryName, assembly, null);
+                // As for a P/Invoke the resolver does not answer: the runtime's own lookup.
+                if (glib == IntPtr.Zero)
+                    glib = NativeLibrary.Load(GLibLibraryName, assembly, null);
+                _freeFunction = NativeLibrary.GetExport(glib, "g_free");
+            }
+            return _freeFunction;
+        }
+    }
+
+    /// <summary>
     /// Returns the string a GQuark stands for (for example a GError domain), or NULL for 0.
     /// The string is owned by GLib: never free it.
     /// </summary>
