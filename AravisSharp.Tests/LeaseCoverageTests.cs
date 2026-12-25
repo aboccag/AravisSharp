@@ -49,7 +49,7 @@ public class LeaseCoverageTests
             ["Camera..ctor(string?)"] = (2, "arv_camera_new creates the object the handle then owns: nothing to pin yet; on an error it drops the reference it was given."),
             ["Camera.GInetAddressToString(IntPtr)"] = (1, "Static helper on a GInetAddress this call owns (transfer full out parameter), called under the camera's lease."),
             ["Camera.GInetAddressMaskToDotted(IntPtr)"] = (1, "Static helper on a GInetAddressMask this call owns, called under the camera's lease."),
-            ["Buffer..ctor(IntPtr)"] = (1, "arv_buffer_new_allocate creates the object the handle then owns: nothing to pin yet."),
+            ["Buffer.CreateNative(UIntPtr)"] = (1, "arv_buffer_new_full creates the object the handle then owns: nothing to pin yet."),
             ["GObjectSafeHandle.ReleaseHandle()"] = (1, "The release itself: SafeHandle runs it once the last lease is returned."),
             ["FeatureDetails.FromNode(IntPtr, string)"] = (11, "Public static helper taking a raw device pointer: the library calls it only from NodeMap.GetFeatureDetails, under the camera's lease."),
             ["FeatureDetails.DetermineTypeAndConstraints(IntPtr, string, IntPtr, FeatureDetails)"] = (1, "Local function Is() of a private helper of FromNode, called synchronously under the same lease."),
@@ -249,6 +249,7 @@ internal static class LeaseCheck
     public static readonly IReadOnlySet<string> ObjectFreeFunctions = new HashSet<string>(StringComparer.Ordinal)
     {
         "g_free",           // frees plain memory a call returned
+        "g_try_malloc",     // allocates plain memory
         "g_error_free",     // frees a GError a call returned
         "ClearError",       // g_error_free when set
         "g_quark_to_string" // a GQuark is an integer
