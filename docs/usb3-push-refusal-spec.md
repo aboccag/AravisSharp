@@ -268,3 +268,17 @@ both empty buffers, with no write outside a live buffer; the control gives 40 go
 On the physical camera, with an unmodified 0.8.36, the `[Usb3CameraFact]` test passes 3 runs of 3: the
 refusal comes, no frame before it lacks its image and no block is overwritten. The control gives 30 good
 frames of 30, and the settings read back identical.
+
+## Addendum 3, 25.12.2026: red team
+
+38 mutants, 31 killed by the first tests. Tests were added for the ones that matter and can be killed:
+detection turned off (the internal constructor takes the type name, so a fake stream goes through it),
+`AcquireSingleFrame` with a payload of 0 (the fake camera reports it once its width register is 0), and a
+record left by a push that lost to `Dispose`. **One gap stays:** a record written after the queueing
+instead of before is not caught reliably. The comment in `Buffer.PushTo` states the order.
+
+- **Recovery, replacing addendum 2.** Allocating again until a buffer is accepted worked at the first try
+  after one replacement, but took up to 1018 buffers after thousands. The exception message now gives
+  only the new stream; the XML documentation mentions the other way with its cost.
+- **Held:** 9 configurations of 10000 replacements, twice, on fake streams with real reuse of addresses:
+  every refusal agrees with an independent model of the cache.
