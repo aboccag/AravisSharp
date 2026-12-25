@@ -36,7 +36,7 @@ internal sealed class PushedBufferRecord
             throw new InvalidOperationException(
                 "This buffer has the native address of a buffer that was pushed to this USB3 Vision stream and has been freed since: " +
                 "Aravis would write the frame into the freed memory. Push the popped buffers back instead of replacing them. " +
-                "This buffer was not queued and is still yours. To go on without the popped buffer, keep every refused buffer and allocate again until one is accepted, or create a new stream.");
+                "This buffer was not queued and is still yours. To go on without the popped buffer, create a new stream.");
     }
 
     /// <summary>Records a buffer that is about to be queued, unless its address is known.</summary>

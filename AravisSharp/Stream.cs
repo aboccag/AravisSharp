@@ -107,8 +107,9 @@ public class Stream : IDisposable
 
     /// <param name="handle">A stream the caller owns a reference on (<c>transfer full</c>); the wrapper takes it over.</param>
     /// <param name="pushedBuffers">For tests: applies the USB3 rules of <see cref="PushBuffer"/> to a stream of any type.</param>
+    /// <param name="usb3TypeName">For tests: the GType name on which those rules apply.</param>
     /// <exception cref="ArgumentException"><paramref name="handle"/> is null.</exception>
-    internal Stream(IntPtr handle, PushedBufferRecord? pushedBuffers = null)
+    internal Stream(IntPtr handle, PushedBufferRecord? pushedBuffers = null, string usb3TypeName = Usb3StreamTypeName)
     {
         if (handle == IntPtr.Zero)
             throw new ArgumentException("A null native stream cannot be wrapped.", nameof(handle));
@@ -119,7 +120,7 @@ public class Stream : IDisposable
             // Don't emit signals by default (we'll use polling)
             using var lease = AcquireHandle();
             AravisNative.arv_stream_set_emit_signals(lease.Handle, false);
-            PushedBuffers = pushedBuffers ?? (IsUsb3Vision() ? new PushedBufferRecord() : null);
+            PushedBuffers = pushedBuffers ?? (IsInstanceOf(usb3TypeName) ? new PushedBufferRecord() : null);
         }
         catch
         {
@@ -129,11 +130,11 @@ public class Stream : IDisposable
         }
     }
 
-    // Zero when no USB3 stream was ever created in the process: the type is registered then.
-    private bool IsUsb3Vision()
+    // The type is zero when no such stream was ever created in the process: it is registered then.
+    private bool IsInstanceOf(string typeName)
     {
         using var lease = AcquireHandle();
-        IntPtr type = GLibNative.TypeFromName(Usb3StreamTypeName);
+        IntPtr type = GLibNative.TypeFromName(typeName);
         return type != IntPtr.Zero && GLibNative.g_type_check_instance_is_a(lease.Handle, type);
     }
 
@@ -423,11 +424,11 @@ public class Stream : IDisposable
     /// <para>
     /// A refused buffer is not queued and stays open: it still belongs to the caller. Keep a
     /// reference to it: that of <c>PushBuffer(new Buffer(size))</c> is lost, and its memory waits for
-    /// the garbage collector. To go on, push the popped buffer back if it is still open. Otherwise
-    /// keep every refused buffer open and allocate again until one is accepted, since each can get
-    /// the address of another freed buffer, or create a new stream. A disposed stream throws
-    /// <see cref="ObjectDisposedException"/>, which is an <see cref="InvalidOperationException"/>
-    /// too: catch it first, or such a loop never ends.
+    /// the garbage collector. To go on, push the popped buffer back if it is still open, or create a
+    /// new stream. Allocating again while the refused buffer is open can also work, but each new
+    /// buffer can get the address of another freed one: after many replacements it can take
+    /// hundreds of them. A disposed stream throws <see cref="ObjectDisposedException"/>, which is
+    /// an <see cref="InvalidOperationException"/> too: catch it first.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="buffer"/> is null.</exception>

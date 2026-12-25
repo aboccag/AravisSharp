@@ -24,11 +24,13 @@ public class Usb3PushRefusalTests
     // GObject: GTypeInstance (one pointer), then guint ref_count.
     private static int RefCount(AravisBuffer buffer) => Marshal.ReadInt32(buffer.Handle, IntPtr.Size);
 
-    private static Stream CreateGuardedStream(Camera camera, PushedBufferRecord record)
+    private static Stream CreateGuardedStream(Camera camera, PushedBufferRecord record) => new(CreateNativeStream(camera), record);
+
+    private static IntPtr CreateNativeStream(Camera camera)
     {
         IntPtr handle = AravisNative.arv_camera_create_stream(camera.Handle, IntPtr.Zero, IntPtr.Zero, out IntPtr error);
         Assert.Equal(IntPtr.Zero, error);
-        return new Stream(handle, record);
+        return handle;
     }
 
     // --- The record alone ---
@@ -213,6 +215,38 @@ public class Usb3PushRefusalTests
         Assert.InRange(stream.GetBufferCounts().InputBuffers, threads * perThread - 1, threads * perThread);
     }
 
+    // A push that loses to Dispose() queues nothing: a record of it would refuse a later buffer
+    // at that address for nothing.
+    [FakeCameraFact]
+    public void PushBuffer_LosingToDispose_RecordsNothing()
+    {
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        using var target = new Stream(CreateNativeStream(camera));
+        IntPtr stream = target.Handle;
+        for (int round = 0; round < 2000; round++)
+        {
+            var record = new PushedBufferRecord();
+            var buffer = new AravisBuffer(Size);
+            using var start = new Barrier(2);
+
+            var outcomes = RunThreads(2, thread =>
+            {
+                start.SignalAndWait();
+                if (thread == 0)
+                    return Record.Exception(() => buffer.PushTo(stream, record, nameof(buffer)));
+                Thread.SpinWait(round % 60);
+                buffer.Dispose();
+                return null;
+            });
+
+            if (outcomes[0] != null)
+            {
+                Assert.IsType<ObjectDisposedException>(outcomes[0]);
+                Assert.Empty(record.Entries);
+            }
+        }
+    }
+
     // Threads of their own: the pool would start them one by one.
     private static T[] RunThreads<T>(int count, Func<int, T> body)
     {
@@ -228,6 +262,8 @@ public class Usb3PushRefusalTests
     [NonUsb3CameraFact]
     public void CreateStream_NotUsb3_HasNoRecordAndAcceptsAnEmptyBuffer()
     {
+        // Otherwise the name is unknown, and the type of the stream is not even compared.
+        Assert.NotEqual(IntPtr.Zero, RegisterUsb3StreamType());
         using var camera = CameraTestHelpers.OpenTestCamera();
         using var stream = camera.CreateStream();
 
@@ -235,17 +271,34 @@ public class Usb3PushRefusalTests
         stream.PushBuffer(new AravisBuffer(0));
     }
 
+    // The path a USB3 stream takes, on the type of the fake one: with the test below, it covers
+    // the detection without a USB3 camera.
+    [FakeCameraFact]
+    public void Stream_OfTheGuardedType_GetsARecordAndRefusesAnEmptyBuffer()
+    {
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        using var stream = new Stream(CreateNativeStream(camera), usb3TypeName: "ArvFakeStream");
+        using var buffer = new AravisBuffer(0);
+
+        Assert.NotNull(stream.PushedBuffers);
+        Assert.Throws<ArgumentException>(() => stream.PushBuffer(buffer));
+    }
+
     // A wrong name would turn the refusal off without a sign. Fails too on a libaravis built
     // without USB: neither the package nor the distributions the CI uses ship one.
     [NativeFact]
     public void Usb3StreamTypeName_IsTheTypeAravisRegisters()
     {
-        IntPtr library = NativeLibrary.Load(AravisNative.LibraryName, typeof(AravisNative).Assembly, null);
-        var getType = Marshal.GetDelegateForFunctionPointer<GetTypeFn>(NativeLibrary.GetExport(library, "arv_uv_stream_get_type"));
-        IntPtr expected = getType(); // registers the type
+        IntPtr expected = RegisterUsb3StreamType();
 
         Assert.NotEqual(IntPtr.Zero, expected);
         Assert.Equal(expected, GLibNative.TypeFromName(Stream.Usb3StreamTypeName));
+    }
+
+    private static IntPtr RegisterUsb3StreamType()
+    {
+        IntPtr library = NativeLibrary.Load(AravisNative.LibraryName, typeof(AravisNative).Assembly, null);
+        return Marshal.GetDelegateForFunctionPointer<GetTypeFn>(NativeLibrary.GetExport(library, "arv_uv_stream_get_type"))();
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -259,6 +312,20 @@ public class Usb3PushRefusalTests
         Assert.Throws<AravisException>(() => Camera.SingleFrameBufferSize(0));
         Assert.Equal(1, Camera.SingleFrameBufferSize(1));
         Assert.Throws<OverflowException>(() => Camera.SingleFrameBufferSize(uint.MaxValue));
+    }
+
+    [FakeCameraFact]
+    public void AcquireSingleFrame_PayloadOfZero_ThrowsAravisExceptionNamingIt()
+    {
+        const ulong widthRegister = 0x100; // ARV_FAKE_CAMERA_REGISTER_WIDTH, aravis/src/arvfakecamera.h
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        IntPtr device = AravisNative.arv_camera_get_device(camera.Handle);
+        Assert.True(AravisNative.arv_device_write_register(device, widthRegister, 0, out _));
+        Assert.Equal(0u, camera.GetPayloadSize());
+
+        var thrown = Assert.Throws<AravisException>(() => camera.AcquireSingleFrame());
+
+        Assert.Contains("payload size of 0", thrown.Message, StringComparison.Ordinal);
     }
 
     // --- The real path ---
