@@ -45,7 +45,8 @@ run() {
 bad=0
 # An empty buffer is only fatal when the transfers are not 1 MiB long, hence the smaller payload.
 # The last case is the only one for the wait of 0003-uvstream-replaced-buffer.patch.
-cases=("5013504 same" "5013504 replace" "5013504 smaller" "480000 empty" "5013504 repush" "5013504 smaller late")
+cases=("5013504 same" "5013504 replace" "5013504 smaller" "5013504 resize"
+       "480000 empty" "480000 emptied" "5013504 repush" "5013504 smaller late")
 
 echo "== Patched library: every case must pass =="
 for c in "${cases[@]}"; do

@@ -21,11 +21,11 @@ are used.
 Remove it when Aravis has a fix of its own.
 License: LGPL-2.1-or-later, like the file it changes.
 
- src/arvuvstream.c | 86 ++++++++++++++++++++++++++++++++++-------------
- 1 file changed, 63 insertions(+), 23 deletions(-)
+ src/arvuvstream.c | 92 ++++++++++++++++++++++++++++++++++-------------
+ 1 file changed, 67 insertions(+), 25 deletions(-)
 
 diff --git a/src/arvuvstream.c b/src/arvuvstream.c
-index 4ebd7bfc7..f9a9dfafd 100644
+index 4ebd7bfc7..7339d4f39 100644
 --- a/src/arvuvstream.c
 +++ b/src/arvuvstream.c
 @@ -120,6 +120,10 @@ typedef struct {
@@ -39,7 +39,27 @@ index 4ebd7bfc7..f9a9dfafd 100644
  	int num_payload_transfers;
  	struct libusb_transfer *leader_transfer, *trailer_transfer, **payload_transfers;
  
-@@ -352,12 +356,65 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
+@@ -223,6 +227,8 @@ static
+ void LIBUSB_CALL arv_uv_stream_payload_cb (struct libusb_transfer *transfer)
+ {
+ 	ArvUvStreamBufferContext *ctx = transfer->user_data;
++	/* Once num_submitted is decremented, the stream thread can change or free this transfer */
++	int length = transfer->length;
+ 	int component_count;
+ 
+         if (ctx->buffer != NULL) {
+@@ -278,8 +284,8 @@ void LIBUSB_CALL arv_uv_stream_payload_cb (struct libusb_transfer *transfer)
+         }
+ 
+ 	g_atomic_int_dec_and_test( &ctx->num_submitted );
+-	g_atomic_int_add (ctx->total_submitted_bytes, -transfer->length);
+-	ctx->statistics->n_transferred_bytes += transfer->length;
++	g_atomic_int_add (ctx->total_submitted_bytes, -length);
++	ctx->statistics->n_transferred_bytes += length;
+ 	arv_uv_stream_buffer_context_notify_transfer_completed (ctx);
+ }
+ 
+@@ -352,12 +358,65 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
  	arv_uv_stream_buffer_context_notify_transfer_completed (ctx);
  }
  
@@ -108,7 +128,7 @@ index 4ebd7bfc7..f9a9dfafd 100644
  
  	ctx->buffer = NULL;
  	ctx->stream = thread_data->stream;
-@@ -375,25 +432,6 @@ arv_uv_stream_buffer_context_new (ArvBuffer *buffer, ArvUvStreamThreadData *thre
+@@ -375,25 +434,6 @@ arv_uv_stream_buffer_context_new (ArvBuffer *buffer, ArvUvStreamThreadData *thre
  		arv_uv_stream_leader_cb, ctx,
  		0);
  
@@ -134,7 +154,7 @@ index 4ebd7bfc7..f9a9dfafd 100644
  	ctx->trailer_buffer = g_malloc (thread_data->trailer_size);
  	ctx->trailer_transfer = libusb_alloc_transfer (0);
  	arv_uv_device_fill_bulk_transfer (ctx->trailer_transfer, thread_data->uv_device,
-@@ -483,6 +521,8 @@ arv_uv_stream_buffer_context_submit (ArvUvStreamBufferContext* ctx, ArvBuffer *b
+@@ -483,6 +523,8 @@ arv_uv_stream_buffer_context_submit (ArvUvStreamBufferContext* ctx, ArvBuffer *b
  {
  	int i;
  
@@ -143,7 +163,7 @@ index 4ebd7bfc7..f9a9dfafd 100644
          if (ctx->callback != NULL)
                  ctx->callback (ctx->callback_data,
                                 ARV_STREAM_CALLBACK_TYPE_START_BUFFER,
-@@ -570,7 +610,7 @@ arv_uv_stream_thread_async (void *data)
+@@ -570,7 +612,7 @@ arv_uv_stream_thread_async (void *data)
  		if (!ctx) {
  			arv_debug_stream_thread ("Stream buffer context not found for buffer %p, creating...", buffer);
  

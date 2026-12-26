@@ -18,7 +18,7 @@ License: LGPL-2.1-or-later, like the file it changes.
  1 file changed, 25 insertions(+)
 
 diff --git a/src/arvuvstream.c b/src/arvuvstream.c
-index f9a9dfafd..2337ceac5 100644
+index 7339d4f39..a7ab514c2 100644
 --- a/src/arvuvstream.c
 +++ b/src/arvuvstream.c
 @@ -20,6 +20,13 @@
@@ -35,7 +35,7 @@ index f9a9dfafd..2337ceac5 100644
  /**
   * SECTION: arvuvstream
   * @short_description: USB3Vision video stream
-@@ -1166,12 +1173,30 @@ arv_uv_stream_finalize (GObject *object)
+@@ -1168,12 +1175,30 @@ arv_uv_stream_finalize (GObject *object)
  	G_OBJECT_CLASS (arv_uv_stream_parent_class)->finalize (object);
  }
  
