@@ -230,6 +230,33 @@ jobs:
           dotnet test AravisSharp.Tests/ -c Release \
             --logger "console;verbosity=normal"
 
+  # No runner has a USB3 camera, and the fake camera is not a USB3 one: without this job, nothing
+  # runs the code that patches/aravis/ changes (#39). It takes the library that ships.
+  usb3-emulator:
+    name: USB3 stream on an emulated camera
+    needs: build-native-linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libglib2.0-dev libxml2-dev libusb-1.0-0-dev \
+            meson ninja-build pkg-config
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-x64
+          path: _native/
+
+      - name: Run the shipped library, and an unpatched one
+        run: .github/usb3-emulator/run.sh _native
+
   # The samples (ImageSharp JPEG, OpenCvSharp Mat, ...) live only in AravisSharp.Examples, which
   # no other job compiles. Debug, because ImageSharp 3.2 fails a Release build without a Six
   # Labors license key (its Debug build only warns). pack needs this job: no release is cut from
@@ -255,7 +282,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   pack:
     name: Pack NuGet
-    needs: [build-native, build-native-linux, test-dotnet, build-examples]
+    needs: [build-native, build-native-linux, test-dotnet, usb3-emulator, build-examples]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
