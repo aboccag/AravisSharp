@@ -40,12 +40,15 @@ get another result.
 - The package targets and bundles Aravis 0.8.37 instead of 0.8.36. On GigE Vision, a pending
   acknowledgement is checked before it extends a timeout, and more cameras are in the list of
   legacy byte orders. On USB3 Vision, a configuration descriptor that cannot be read no longer
-  causes an invalid read. See the `NEWS.md` of Aravis for the rest (#41).
+  causes an invalid read. A string feature whose register cannot be read no longer gives
+  uninitialised text in `FeatureDetails.CurrentValue`, but `null`. See the `NEWS.md` of Aravis for the rest (#41).
 - **Breaking:** `Buffer.SystemTimestamp` comes from a monotonic clock with Aravis 0.8.37, and is no
   longer a date. The type is the same, so nothing warns at compile time: code that converts it to a
   `DateTime` gets a wrong date. Read `DateTime.UtcNow` when the frame arrives instead. Differences
   between two frames keep their meaning, and no longer jump when the clock of the computer is set.
-  `Buffer.Timestamp` changes in the same way on the fake camera only (#41).
+  `Buffer.Timestamp` changes in the same way where Aravis has no clock of the camera and uses the
+  system timestamp: on the fake camera, and on a GigE Vision camera that gives no tick frequency or
+  sends another payload than images, chunks or multipart (#41).
 - **Breaking:** `ImageHelper.SaveToPng` and `SaveToPgm` refuse, with `NotSupportedException`,
   a buffer whose payload type is an image one (Image, Multipart...) but whose part 0 is not
   a 2D image: a 3D image, a plane of a planar image or a confidence map. 0.8.36 exported such

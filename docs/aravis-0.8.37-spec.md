@@ -66,3 +66,15 @@ The submodule is at 0.8.36 (`97ff5e330`); the target is the tag 0.8.37 (`71b505a
 ## Not in scope
 
 #40, new functions of Aravis (`force-ip` is private to Aravis), version tag, publication.
+
+## Addendum A, 26.12.2026
+
+Decision of the owner at gate 1: option A. No GigE camera is available for now, so AC-4 covers USB3.
+
+The review corrected the table above:
+- `Buffer.Timestamp` also changes on a real GigE Vision camera that gives no tick frequency, or sends
+  another payload than images, chunks or multipart (`arvgvstream.c:480-528`): Aravis then copies the
+  system timestamp.
+- The failed read of a string register also reached `FeatureDetails.CurrentValue`, which reads the
+  string without looking at the error: it could hold uninitialised text, and is now `null`.
+- More cameras (three IDS models, Pleora CLTenFull) are in the list of legacy byte orders.

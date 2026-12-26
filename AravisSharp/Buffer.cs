@@ -241,6 +241,11 @@ public class Buffer : IDisposable
     /// <summary>
     /// Gets the buffer timestamp in nanoseconds
     /// </summary>
+    /// <remarks>
+    /// It comes from the clock of the camera. The fake camera, and a GigE Vision camera that gives no
+    /// tick frequency or sends another payload than images, chunks or multipart, have none: this is
+    /// then <see cref="SystemTimestamp"/>, whose clock depends on the version of Aravis.
+    /// </remarks>
     public ulong Timestamp
     {
         get
@@ -309,7 +314,7 @@ public class Buffer : IDisposable
     }
 
     /// <summary>
-    /// Gets the time at which this computer received the frame, in nanoseconds.
+    /// Gets the time at which this computer started to receive the frame, in nanoseconds.
     /// </summary>
     /// <remarks>
     /// From Aravis 0.8.37 on, the bundled one included, this is a monotonic clock whose origin is
