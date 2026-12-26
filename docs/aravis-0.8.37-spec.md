@@ -78,3 +78,13 @@ The review corrected the table above:
 - The failed read of a string register also reached `FeatureDetails.CurrentValue`, which reads the
   string without looking at the error: it could hold uninitialised text, and is now `null`.
 - More cameras (three IDS models, Pleora CLTenFull) are in the list of legacy byte orders.
+
+## Results, 26.12.2026
+
+| Check | Result |
+| --- | --- |
+| Suite on the simulated cameras, net8.0 and net10.0, 0.8.37 and 0.8.36, both patched, Linux x64 | 722 passed, 19 skipped, 0 failed, four times |
+| Suite on a Basler acA2040-90uc (USB3), net10.0, with the linux-x64 library built by CI | 703 passed, 33 skipped, 0 failed; settings restored |
+| CI of the branch at `b4641ef` (run 51969985015) | four native builds, tests, emulator, examples, pack and seven of the eight package smokes pass; the osx-arm64 smoke was waiting for a runner when this was written |
+
+Not covered: a real GigE camera, and a real USB3 camera on Windows, macOS or linux-arm64.
