@@ -58,8 +58,9 @@ public enum ArvGvStreamPacketResend
 /// still queued.
 /// </para>
 /// <para>
-/// Push popped buffers back instead of replacing them with new ones: a USB3 Vision stream refuses
-/// a new buffer that Aravis would fill in the memory of a freed one, see <see cref="PushBuffer"/>.
+/// Push popped buffers back instead of replacing them with new ones. With another Aravis than the one
+/// of the package, a USB3 Vision stream refuses a new buffer that Aravis would fill in the memory of
+/// a freed one, see <see cref="PushBuffer"/>.
 /// </para>
 /// </remarks>
 public class Stream : IDisposable
@@ -71,6 +72,13 @@ public class Stream : IDisposable
     /// without USB does not export <c>arv_uv_stream_get_type</c>.
     /// </summary>
     internal const string Usb3StreamTypeName = "ArvUvStream";
+
+    /// <summary>
+    /// The key of the value that the patched Aravis of the package (<c>patches/aravis/</c>, #39) sets on
+    /// the type of its USB3 Vision stream when it initialises the class. A value of the type, and not
+    /// an exported function: when two libaravis are loaded, only the type tells which one runs.
+    /// </summary>
+    internal const string PatchLevelKey = "aravissharp-patch-level";
 
     /// <summary>
     /// What was pushed to a USB3 Vision stream, checked by <see cref="PushBuffer"/> (#38); null on
@@ -120,7 +128,7 @@ public class Stream : IDisposable
             // Don't emit signals by default (we'll use polling)
             using var lease = AcquireHandle();
             AravisNative.arv_stream_set_emit_signals(lease.Handle, false);
-            PushedBuffers = pushedBuffers ?? (IsInstanceOf(usb3TypeName) ? new PushedBufferRecord() : null);
+            PushedBuffers = pushedBuffers ?? CreateRecord(lease.Handle, usb3TypeName);
         }
         catch
         {
@@ -131,12 +139,17 @@ public class Stream : IDisposable
     }
 
     // The type is zero when no such stream was ever created in the process: it is registered then.
-    private bool IsInstanceOf(string typeName)
+    private static PushedBufferRecord? CreateRecord(IntPtr stream, string usb3TypeName)
     {
-        using var lease = AcquireHandle();
-        IntPtr type = GLibNative.TypeFromName(typeName);
-        return type != IntPtr.Zero && GLibNative.g_type_check_instance_is_a(lease.Handle, type);
+        IntPtr type = GLibNative.TypeFromName(usb3TypeName);
+        return type != IntPtr.Zero && GLibNative.g_type_check_instance_is_a(stream, type)
+            ? new PushedBufferRecord(replacementsAllowed: PatchLevelOf(type) >= 1)
+            : null;
     }
+
+    /// <summary>The level of the patches in the code that runs the streams of <paramref name="type"/>; 0 without them.</summary>
+    /// <param name="type">A GType whose class is initialised: it is once a stream of it exists.</param>
+    internal static long PatchLevelOf(IntPtr type) => GLibNative.GetTypeData(type, PatchLevelKey);
 
     // === GigE Vision Stream Configuration ===
     // These properties use GObject property access on the underlying ArvGvStream.
@@ -414,12 +427,23 @@ public class Stream : IDisposable
     /// thread may already be filling it with a new frame: that read returns a mix of two
     /// frames. Push a buffer only once nothing reads it any more.
     /// <para>
-    /// <b>Push the popped buffer back; do not dispose it and push a new one.</b> A USB3 Vision
-    /// stream of Aravis remembers the memory of every buffer pushed to it, by native address, until
-    /// the stream is released. A new buffer can get the address of a freed one: Aravis would then
-    /// write the frame into the freed memory. Such a push is refused with
-    /// <see cref="InvalidOperationException"/>. Whether it happens depends on the memory allocator,
-    /// so code that replaces buffers can run for a long time before it does.
+    /// <b>Push the popped buffer back; do not dispose it and push a new one.</b> It saves an
+    /// allocation per frame, and it works with every Aravis.
+    /// </para>
+    /// <para>
+    /// The Aravis that this package ships accepts new buffers in place of freed ones. An Aravis from
+    /// another source (the package of a Linux distribution, a build of your own) does not on a USB3
+    /// Vision stream: it remembers the memory of every buffer pushed to it, by native address, until the
+    /// stream is released. A new buffer can get the address of a freed one, and Aravis would write the
+    /// frame into the freed memory. Such a push is refused with <see cref="InvalidOperationException"/>.
+    /// Whether it happens depends on the memory allocator, so code that replaces buffers can run for a
+    /// long time before it does. Such an Aravis can also lose a buffer that is pushed back at once after
+    /// it was popped, and stop delivering frames when it lost them all: nothing here can prevent it.
+    /// </para>
+    /// <para>
+    /// On a USB3 Vision stream, give every buffer the size of the payload
+    /// (<see cref="Camera.GetPayloadSize"/>). With another size the frame fails, and the frames that
+    /// follow it can fail too.
     /// </para>
     /// <para>
     /// A refused buffer is not queued and stays open: it still belongs to the caller. Keep a
@@ -436,8 +460,9 @@ public class Stream : IDisposable
     /// <exception cref="ArgumentNullException"><paramref name="buffer"/> is null.</exception>
     /// <exception cref="ArgumentException">The stream is a USB3 Vision one and <paramref name="buffer"/> is empty (a size of 0).</exception>
     /// <exception cref="InvalidOperationException">
-    /// The stream is a USB3 Vision one, and <paramref name="buffer"/> replaces a freed buffer at the
-    /// same native address, with other memory or another size.
+    /// The stream is a USB3 Vision one of another Aravis than the one of the package, and
+    /// <paramref name="buffer"/> replaces a freed buffer at the same native address, with other memory
+    /// or another size.
     /// </exception>
     /// <exception cref="ObjectDisposedException">
     /// The stream is disposed, or <paramref name="buffer"/> was already disposed or pushed. Of
