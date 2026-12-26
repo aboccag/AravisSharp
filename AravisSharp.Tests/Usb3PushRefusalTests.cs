@@ -329,7 +329,7 @@ public class Usb3PushRefusalTests
     [NativeFact]
     public void PatchLevel_OfTheUsb3StreamType_IsTheOneTheLibraryExports()
     {
-        IntPtr library = NativeLibrary.Load(AravisNative.LibraryName, typeof(AravisNative).Assembly, null);
+        IntPtr library = LoadedAravis();
         int exported = NativeLibrary.TryGetExport(library, "aravissharp_patch_level", out IntPtr function)
             ? Marshal.GetDelegateForFunctionPointer<PatchLevelFn>(function)()
             : 0;
@@ -371,9 +371,17 @@ public class Usb3PushRefusalTests
         Assert.Equal(expected, GLibNative.TypeFromName(Stream.Usb3StreamTypeName));
     }
 
+    // The library of the binding: NativeLibrary.Load ignores its resolver, and can find another one.
+    private static IntPtr LoadedAravis()
+    {
+        IntPtr library = AravisLibrary.ResolveDllImport(AravisNative.LibraryName, typeof(AravisNative).Assembly, null);
+        Assert.NotEqual(IntPtr.Zero, library);
+        return library;
+    }
+
     private static IntPtr RegisterUsb3StreamType()
     {
-        IntPtr library = NativeLibrary.Load(AravisNative.LibraryName, typeof(AravisNative).Assembly, null);
+        IntPtr library = LoadedAravis();
         return Marshal.GetDelegateForFunctionPointer<GetTypeFn>(NativeLibrary.GetExport(library, "arv_uv_stream_get_type"))();
     }
 
