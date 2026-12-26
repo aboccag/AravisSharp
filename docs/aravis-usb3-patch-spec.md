@@ -1,7 +1,8 @@
 # The package ships an Aravis with the USB3 stream defects fixed (#39)
 
-Proposed level: complete (native code, critical zone `interop`; build of every shipped binary; LGPL).
-Status: **draft for gate 1**. Frozen once approved; any later change is a dated addendum.
+Level: complete (native code, critical zone `interop`; build of every shipped binary; LGPL).
+Status: **approved by alex at gate 1 on 26.12.2026**, with the recommendations of Q1 to Q4. Frozen: any later change is a
+dated addendum.
 
 Part F of `docs/usb3-push-refusal-spec.md` (#38). Decided there by alex: F after the refusal, under its own
 issue, as a patch file in this repository.
