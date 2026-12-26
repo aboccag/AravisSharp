@@ -31,6 +31,22 @@ else if (!OperatingSystem.IsMacOS())
     return Fail("Aravis is not among the loaded modules");
 }
 
+// The bundled Aravis carries the patches of patches/aravis/ (#39): without them, a USB3 stream can
+// write an image in freed memory. No runner has a USB3 camera, so ask the library itself.
+var os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+var rid = $"{os}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
+var libraryPath = new[] { AppContext.BaseDirectory, Path.Combine(AppContext.BaseDirectory, "runtimes", rid, "native") }
+    .Select(directory => Path.Combine(directory, AravisLibrary.GetLibraryName()))
+    .FirstOrDefault(File.Exists);
+if (libraryPath is null)
+    return Fail($"no {AravisLibrary.GetLibraryName()} for {rid} in the application");
+if (!NativeLibrary.TryGetExport(NativeLibrary.Load(libraryPath), "aravissharp_patch_level", out var patchLevel))
+    return Fail($"{libraryPath} was built without the patches of patches/aravis/");
+var level = Marshal.GetDelegateForFunctionPointer<PatchLevelFn>(patchLevel)();
+if (level < 1)
+    return Fail($"{libraryPath} has the patch level {level}");
+Console.WriteLine($"Patch level {level}: {libraryPath}");
+
 var fake = CameraDiscovery.DiscoverCameras()
     .FirstOrDefault(c => string.Equals(c.Protocol, "Fake", StringComparison.OrdinalIgnoreCase));
 if (fake is null)
@@ -75,3 +91,6 @@ static int Fail(string reason)
     Console.Error.WriteLine($"Package smoke test FAILED: {reason}");
     return 1;
 }
+
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+internal delegate int PatchLevelFn();
