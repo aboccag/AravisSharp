@@ -128,7 +128,7 @@ public class Stream : IDisposable
             // Don't emit signals by default (we'll use polling)
             using var lease = AcquireHandle();
             AravisNative.arv_stream_set_emit_signals(lease.Handle, false);
-            PushedBuffers = pushedBuffers ?? CreateRecord(lease.Handle, usb3TypeName);
+            PushedBuffers = pushedBuffers ?? CreateRecord(usb3TypeName);
         }
         catch
         {
@@ -139,10 +139,11 @@ public class Stream : IDisposable
     }
 
     // The type is zero when no such stream was ever created in the process: it is registered then.
-    private static PushedBufferRecord? CreateRecord(IntPtr stream, string usb3TypeName)
+    private PushedBufferRecord? CreateRecord(string usb3TypeName)
     {
+        using var lease = AcquireHandle();
         IntPtr type = GLibNative.TypeFromName(usb3TypeName);
-        return type != IntPtr.Zero && GLibNative.g_type_check_instance_is_a(stream, type)
+        return type != IntPtr.Zero && GLibNative.g_type_check_instance_is_a(lease.Handle, type)
             ? new PushedBufferRecord(replacementsAllowed: PatchLevelOf(type) >= 1)
             : null;
     }
