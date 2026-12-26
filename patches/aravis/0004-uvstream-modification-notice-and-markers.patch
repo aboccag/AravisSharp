@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: alex <57749489+aboccag@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:18:01 +0100
+Subject: [PATCH 4/4] uvstream: say that the file is modified, and mark the
+ patched code
+
+The LGPL asks for a dated notice in a modified file.
+
+The exported function tells which file was built. The value on the type of the
+stream tells which code runs, which the function cannot when an unpatched
+libaravis is loaded first in the same process.
+---
+Origin: AravisSharp.
+Update the notice when a patch is added or removed. Remove it with the last of the other patches.
+License: LGPL-2.1-or-later, like the file it changes.
+
+ src/arvuvstream.c | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/src/arvuvstream.c b/src/arvuvstream.c
+index f9a9dfafd..2337ceac5 100644
+--- a/src/arvuvstream.c
++++ b/src/arvuvstream.c
+@@ -20,6 +20,13 @@
+  * Author: Emmanuel Pacaud <emmanuel.pacaud@free.fr>
+  */
+ 
++/*
++ * MODIFIED FILE: changed on 2026-12-26 for the libaravis that the AravisSharp package ships. This is not the file of
++ * Aravis 0.8.36. Changes, all in the asynchronous mode: the context of a buffer is released before the buffer is given
++ * back; an empty buffer has no payload transfer; the payload transfers follow the memory of the buffer. The patches and
++ * their reasons are in patches/aravis/ of https://github.com/aboccag/AravisSharp.
++ */
++
+ /**
+  * SECTION: arvuvstream
+  * @short_description: USB3Vision video stream
+@@ -1166,12 +1173,30 @@ arv_uv_stream_finalize (GObject *object)
+ 	G_OBJECT_CLASS (arv_uv_stream_parent_class)->finalize (object);
+ }
+ 
++/* Level of the AravisSharp patches in this file. Raise it when a change matters to the binding. */
++#define ARAVISSHARP_PATCH_LEVEL 1
++
++/* Tells which file was built, for the checks of the package. The binding does not use it: when two libaravis are loaded,
++ * the answer may not come from the one whose stream runs. */
++ARV_API int aravissharp_patch_level (void);
++
++int
++aravissharp_patch_level (void)
++{
++	return ARAVISSHARP_PATCH_LEVEL;
++}
++
+ static void
+ arv_uv_stream_class_init (ArvUvStreamClass *uv_stream_class)
+ {
+ 	GObjectClass *object_class = G_OBJECT_CLASS (uv_stream_class);
+ 	ArvStreamClass *stream_class = ARV_STREAM_CLASS (uv_stream_class);
+ 
++	/* Tells the binding that the code which runs is this one */
++	g_type_set_qdata (G_TYPE_FROM_CLASS (uv_stream_class),
++			  g_quark_from_static_string ("aravissharp-patch-level"),
++			  GINT_TO_POINTER (ARAVISSHARP_PATCH_LEVEL));
++
+ 	object_class->constructed = arv_uv_stream_constructed;
+ 	object_class->finalize = arv_uv_stream_finalize;
+ 	object_class->set_property = arv_uv_stream_set_property;

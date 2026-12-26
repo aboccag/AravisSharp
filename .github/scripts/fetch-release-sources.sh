@@ -7,7 +7,9 @@
 #
 # Reads <native dir>/native-<rid>/aravis-native-versions.txt (see record-native-versions.sh)
 # and writes to <out dir>:
-#   aravis-<version>-<commit>.tar.gz   git archive of the aravis submodule commit
+#   aravis-<version>-<commit>.tar.gz   git archive of the aravis submodule commit, unmodified
+#   aravissharp-patches-<version>-<commit>.tar.gz
+#                                      patches/aravis/, which the bundled Aravis is built with
 #   native-sources-<rid>.tar           the sources of what native-<rid> bundles, one folder
 #                                      per package, with that rid's aravis-native-versions.txt
 #   SHA256SUMS
@@ -23,6 +25,9 @@ out=$(cd "$2" && pwd)
 rids=(linux-x64 linux-arm64 osx-arm64 win-x64)
 
 fail() { echo "::error::$*" >&2; exit 1; }
+
+# The bundled Aravis is modified: its source is the submodule's commit plus these patches.
+.github/scripts/verify-aravis-patches.sh "$native"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -78,6 +83,7 @@ for rid in "${rids[@]}"; do
                         has_source[${entry%%: *}]=1
                         source_lines+=("$entry") ;;
                 esac ;;
+            "Patch "*) section= ;;   # checked above by verify-aravis-patches.sh
             "Bundled "*) section=bundled ;;
             "Corresponding source"*) section=source ;;
             "Linked in statically: "*)
@@ -142,5 +148,10 @@ done
 # git archive's tar is reproducible; its built-in gzip has changed between git versions.
 git -C aravis archive --format=tar --prefix="aravis-$aravis_version/" "$aravis_commit" \
     | gzip -9n > "$out/aravis-$aravis_version-${aravis_commit:0:12}.tar.gz"
+mkdir -p "$work/patches/patches/aravis"
+cp patches/aravis/*.patch "$work/patches/patches/aravis/"
+tar -C "$work/patches" --format=gnu --sort=name --owner=0 --group=0 --numeric-owner \
+    --mode='u=rwX,go=rX' --mtime="@$mtime" -cf - patches \
+    | gzip -9n > "$out/aravissharp-patches-$aravis_version-${aravis_commit:0:12}.tar.gz"
 
 (cd "$out" && LC_ALL=C sha256sum -- * > SHA256SUMS && cat SHA256SUMS)

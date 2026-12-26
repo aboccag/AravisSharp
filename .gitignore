@@ -14,6 +14,7 @@ TestResults/
 /AravisSharp/runtimes/
 # Build trees of the CI scripts and build-native-linux-local.sh
 /_deps/
+/_aravis-src/
 /_build/
 /_install/
 /_native/

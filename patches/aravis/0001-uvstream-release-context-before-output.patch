@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Javeed Ahmad <javeed.ahmad@cynlr.com>
+Date: Tue, 22 Dec 2026 23:30:21 +0530
+Subject: [PATCH 1/4] uvstream: release the buffer context before pushing the
+ output buffer
+
+In async mode, arv_uv_stream_trailer_cb() pushed the completed buffer
+to the output queue and ran the BUFFER_DONE callback before clearing
+ctx->buffer. The context is looked up by buffer pointer, so if the
+application popped the buffer and pushed it back in that window, the
+stream thread could reuse the same context and set ctx->buffer for the
+new fill, which the old callback then cleared. All later callbacks for
+that fill skipped the buffer, and it was lost.
+
+Clear ctx->buffer and decrement n_buffer_in_use first, then push the
+buffer and emit BUFFER_DONE from a local copy.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+Origin: pull request 1155 of Aravis (0.8 branch), commit 3b8973924c47 by Javeed Ahmad (JaVD054), unchanged.
+Remove it when the bundled Aravis contains that change.
+License: LGPL-2.1-or-later, like the file it changes.
+
+ src/arvuvstream.c | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/src/arvuvstream.c b/src/arvuvstream.c
+index 088314b38..c3c554ca6 100644
+--- a/src/arvuvstream.c
++++ b/src/arvuvstream.c
+@@ -288,6 +288,7 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
+ {
+ 	ArvUvStreamBufferContext *ctx = transfer->user_data;
+ 	ArvUvspPacket *packet = (ArvUvspPacket*)transfer->buffer;
++	ArvBuffer *buffer;
+ 
+         if (ctx->buffer != NULL) {
+                 if (ctx->is_aborting) {
+@@ -334,13 +335,15 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
+                         }
+                 }
+ 
+-                arv_stream_push_output_buffer (ctx->stream, ctx->buffer);
++                buffer = ctx->buffer;
++                ctx->buffer = NULL;
++                g_atomic_int_dec_and_test (ctx->n_buffer_in_use);
++
++                arv_stream_push_output_buffer (ctx->stream, buffer);
+                 if (ctx->callback != NULL)
+                         ctx->callback (ctx->callback_data,
+                                        ARV_STREAM_CALLBACK_TYPE_BUFFER_DONE,
+-                                       ctx->buffer);
+-                g_atomic_int_dec_and_test(ctx->n_buffer_in_use);
+-                ctx->buffer = NULL;
++                                       buffer);
+         }
+ 
+ 	g_atomic_int_dec_and_test( &ctx->num_submitted );

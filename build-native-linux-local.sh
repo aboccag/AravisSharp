@@ -21,7 +21,7 @@
 #   --host    build on this machine: Debian or Ubuntu with the CI job's build packages (the
 #             script lists any that are missing) and meson >= 0.57 (the default without docker)
 #
-# The build trees are _deps/, _build/, _install/ and _native/ at the repository root, the paths
+# The build trees are _deps/, _aravis-src/, _build/, _install/ and _native/ at the repository root, the paths
 # the CI scripts use; they are deleted and recreated on every run.
 set -euo pipefail
 
@@ -99,7 +99,7 @@ if [ "$mode" = --docker ]; then
         "$IMAGE" bash -c '
             set -euo pipefail
             owner=$(stat -c %u:%g .)
-            trap "chown -R $owner _deps _build _install _native AravisSharp/runtimes 2>/dev/null || true" EXIT
+            trap "chown -R $owner _deps _aravis-src _build _install _native AravisSharp/runtimes 2>/dev/null || true" EXIT
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends $APT_PACKAGES >/dev/null
             pip3 install -q "meson==$MESON_VERSION"
@@ -136,7 +136,7 @@ if [ "$(printf '%s\n' "$GLIB_FLOOR" "$glib" | sort -V | tail -n 1)" != "$GLIB_FL
 fi
 
 export MESON_OPTS
-rm -rf _deps _build _install _native
+rm -rf _deps _aravis-src _build _install _native
 
 .github/scripts/check-aravis-version.sh
 .github/scripts/build-native-linux.sh

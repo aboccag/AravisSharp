@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: alex <57749489+aboccag@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:14:49 +0100
+Subject: [PATCH 2/4] uvstream: no payload transfer for an empty buffer
+
+In async mode, the number of payload transfers of a buffer is computed from its
+size minus one. For a buffer allocated with a size of 0, this wraps: depending
+on the payload transfer size, the process crashes, aborts on a huge allocation,
+or fills the memory.
+
+Use no payload transfer for such a buffer. The frame it receives fails, and the
+stream goes on.
+---
+Origin: AravisSharp.
+Remove it when Aravis has a fix of its own. 0003 changes the same line and then needs a refresh.
+License: LGPL-2.1-or-later, like the file it changes.
+
+ src/arvuvstream.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/arvuvstream.c b/src/arvuvstream.c
+index c3c554ca6..4ebd7bfc7 100644
+--- a/src/arvuvstream.c
++++ b/src/arvuvstream.c
+@@ -375,7 +375,9 @@ arv_uv_stream_buffer_context_new (ArvBuffer *buffer, ArvUvStreamThreadData *thre
+ 		arv_uv_stream_leader_cb, ctx,
+ 		0);
+ 
+-	ctx->num_payload_transfers = (buffer->priv->allocated_size - 1) / thread_data->payload_size + 1;
++	/* No payload transfer for an empty buffer: its size minus one would wrap */
++	ctx->num_payload_transfers = buffer->priv->allocated_size > 0 ?
++		(buffer->priv->allocated_size - 1) / thread_data->payload_size + 1 : 0;
+ 	ctx->payload_transfers = g_malloc (ctx->num_payload_transfers * sizeof(struct libusb_transfer*));
+ 
+ 	for (i = 0; i < ctx->num_payload_transfers; ++i) {

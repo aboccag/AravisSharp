@@ -40,6 +40,11 @@ if [ "$exported_xml" -ne 0 ]; then
     echo "::error::libaravis exports $exported_xml libxml2 symbols" >&2
     bad=1
 fi
+# Set by patches/aravis/: absent when Aravis was built without them.
+if ! nm -D --defined-only "$lib" | grep -w aravissharp_patch_level >/dev/null; then
+    echo "::error::libaravis was built without the patches of patches/aravis/" >&2
+    bad=1
+fi
 glibc=$(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
 echo "NEEDED: $needed"
 echo "glibc floor: $glibc"

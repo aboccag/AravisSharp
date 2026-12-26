@@ -38,7 +38,8 @@ elif grep -q 'release not found' "$tmp/err"; then
     notes="The native libraries in this NuGet package are built from the sources attached below: \
 native-sources-<rid>.tar holds, per platform, each bundled library's source with the patches \
 and build recipe it was built with, and its aravis-native-versions.txt; aravis-*.tar.gz is \
-the Aravis source. SHA256SUMS lists their checksums. See THIRD-PARTY-NOTICES.md."
+the unmodified Aravis source and aravissharp-patches-*.tar.gz the changes made to it, applied \
+by .github/scripts/prepare-aravis-source.sh at this tag. SHA256SUMS lists their checksums. See THIRD-PARTY-NOTICES.md."
     gh release create "$tag" --draft --verify-tag --title "$tag" --notes "$notes"
     existing=
 else

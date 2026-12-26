@@ -35,5 +35,10 @@ for dylib in "$dir"/*.dylib; do
         bad=1
     fi
 done
+# Set by patches/aravis/: absent when Aravis was built without them.
+if ! nm -gU "$dir/libaravis-0.8.0.dylib" | grep -w _aravissharp_patch_level >/dev/null; then
+    echo "::error::libaravis was built without the patches of patches/aravis/" >&2
+    bad=1
+fi
 [ "$bad" -eq 0 ] && echo "osx payload is self-contained: $(ls "$dir"/*.dylib | wc -l) dylibs"
 exit "$bad"

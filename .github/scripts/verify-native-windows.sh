@@ -26,5 +26,10 @@ for dll in "$dir"/*.dll; do
         fi
     done
 done
+# Set by patches/aravis/: absent from the export table when Aravis was built without them.
+if ! objdump -p "$dir/libaravis-0.8-0.dll" | grep -w aravissharp_patch_level >/dev/null; then
+    echo "::error::libaravis was built without the patches of patches/aravis/" >&2
+    missing=1
+fi
 [ "$missing" -eq 0 ] && echo "win-x64 payload is self-contained: $(ls "$dir"/*.dll | wc -l) DLLs"
 exit "$missing"
