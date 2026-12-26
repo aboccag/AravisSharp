@@ -258,7 +258,7 @@ The bundled libraries keep their own licenses: see [THIRD-PARTY-NOTICES.md](http
 
 AravisSharp package versions intentionally start with the target native Aravis release. A package or tag named `v0.8.37` targets Aravis `0.8.37` / `libaravis-0.8`; same-native fixes use a fourth component such as `v0.8.37.1`.
 
-Use `v0.8.37.N` for managed binding fixes, bundled dependency updates, or patches of the bundled Aravis (`patches/aravis/`) that keep the public Aravis target at `0.8.37`. If a security issue affects every supported native line, release one patched package per supported line, for example `v0.8.37.1` and `v0.8.36.1`, so consumers can update without changing native ABI expectations. When the upstream Aravis version changes, start a new line such as `v0.8.37`.
+Use `v0.8.37.N` for managed binding fixes, bundled dependency updates, or patches of the bundled Aravis (`patches/aravis/`) that keep the public Aravis target at `0.8.37`. If a security issue affects every supported native line, release one patched package per supported line, for example `v0.8.37.1` and `v0.8.36.1`, so consumers can update without changing native ABI expectations. When the upstream Aravis version changes, start a new line such as `v0.8.38`.
 
 ## Features
 
