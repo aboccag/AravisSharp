@@ -293,7 +293,7 @@ Arch Linux:
 From source:
   git clone https://github.com/AravisProject/aravis.git
   cd aravis
-  git checkout 0.8.36
+  git checkout 0.8.37
   meson build
   cd build
   ninja
@@ -316,7 +316,7 @@ Build from source (recommended for ARM):
   sudo apt-get install libxml2-dev libglib2.0-dev libusb-1.0-0-dev
   git clone https://github.com/AravisProject/aravis.git
   cd aravis
-  git checkout 0.8.36
+  git checkout 0.8.37
   meson build -Dintrospection=disabled -Dviewer=disabled
   cd build
   ninja
@@ -336,7 +336,7 @@ Using Homebrew:
 From source:
   git clone https://github.com/AravisProject/aravis.git
   cd aravis
-  git checkout 0.8.36
+  git checkout 0.8.37
   meson build
   cd build
   ninja

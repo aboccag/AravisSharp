@@ -16,9 +16,9 @@
         <PackageId>AravisSharp</PackageId>
         <!--
           Package versions intentionally start with the target native Aravis version.
-          Patch releases on the same native line use a fourth component, for example v0.8.36.1.
+          Patch releases on the same native line use a fourth component, for example v0.8.37.1.
         -->
-        <AravisNativeVersion>0.8.36</AravisNativeVersion>
+        <AravisNativeVersion>0.8.37</AravisNativeVersion>
         <AravisSharpPatchVersion>0</AravisSharpPatchVersion>
         <AravisSharpPackageVersion Condition="'$(AravisSharpPatchVersion)' == '0'">$(AravisNativeVersion)</AravisSharpPackageVersion>
         <AravisSharpPackageVersion Condition="'$(AravisSharpPatchVersion)' != '0'">$(AravisNativeVersion).$(AravisSharpPatchVersion)</AravisSharpPackageVersion>
@@ -70,7 +70,7 @@
 
     <Target Name="ValidateAravisSharpVersioning" BeforeTargets="GenerateAssemblyInfo;Pack">
       <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(AravisNativeVersion)', '^[0-9]+\.[0-9]+\.[0-9]+$'))"
-             Text="AravisNativeVersion must be a three-part version such as 0.8.36." />
+             Text="AravisNativeVersion must be a three-part version such as 0.8.37." />
       <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(AravisSharpPatchVersion)', '^(0|[1-9][0-9]*)$'))"
              Text="AravisSharpPatchVersion must be a non-negative integer." />
     </Target>
