@@ -143,14 +143,12 @@ public class Stream : IDisposable
     {
         using var lease = AcquireHandle();
         IntPtr type = GLibNative.TypeFromName(usb3TypeName);
-        return type != IntPtr.Zero && GLibNative.g_type_check_instance_is_a(lease.Handle, type)
-            ? new PushedBufferRecord(replacementsAllowed: PatchLevelOf(type) >= 1)
-            : null;
-    }
+        if (type == IntPtr.Zero || !GLibNative.g_type_check_instance_is_a(lease.Handle, type))
+            return null;
 
-    /// <summary>The level of the patches in the code that runs the streams of <paramref name="type"/>; 0 without them.</summary>
-    /// <param name="type">A GType whose class is initialised: it is once a stream of it exists.</param>
-    internal static long PatchLevelOf(IntPtr type) => GLibNative.GetTypeData(type, PatchLevelKey);
+        // The class of the type is initialised, since a stream of it exists: the patched code has set its level.
+        return new PushedBufferRecord(replacementsAllowed: GLibNative.GetTypeData(type, PatchLevelKey) >= 1);
+    }
 
     // === GigE Vision Stream Configuration ===
     // These properties use GObject property access on the underlying ArvGvStream.

@@ -337,7 +337,7 @@ public class Usb3PushRefusalTests
         IntPtr initialised = g_type_class_ref(type);
         try
         {
-            Assert.Equal(exported, Stream.PatchLevelOf(type));
+            Assert.Equal(exported, GLibNative.GetTypeData(type, Stream.PatchLevelKey));
         }
         finally
         {
