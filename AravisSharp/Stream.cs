@@ -441,8 +441,8 @@ public class Stream : IDisposable
     /// </para>
     /// <para>
     /// On a USB3 Vision stream, give every buffer the size of the payload
-    /// (<see cref="Camera.GetPayloadSize"/>). With another size the frame fails, and the frames that
-    /// follow it can fail too.
+    /// (<see cref="Camera.GetPayloadSize"/>). With a smaller one the frame fails, with a
+    /// larger one it can fail, and all the frames that follow can fail too.
     /// </para>
     /// <para>
     /// A refused buffer is not queued and stays open: it still belongs to the caller. Keep a

@@ -49,7 +49,7 @@ dotnet test AravisSharp.Tests/ -f net10.0 --filter "FullyQualifiedName~AravisNat
 | `PublicSurfaceTests.cs` | 8 | The six `g_object_set_*` / `g_object_get_*` shims, absent from the published 0.8.36, stay deleted (#36, 6 cases). Types no user can reach are not public (#22): `GenICam.GenICamNode` is internal (checked through `typeof`, so a rename fails to compile) and `GenICam.GenICamNodeType` deleted (looked up by name, next to `FeatureType` that must resolve) |
 | **Total** | **459** | per target framework |
 
-The whole suite, `RedTeam/` and the classes this table does not list included, is 735 tests per target framework: against the fake camera with the Aravis headers present, 716 run and 19 are skipped in Debug; the 2 `[OptimizedNativeFact]` tests also run in Release (see below).
+The whole suite, `RedTeam/` and the classes this table does not list included, is 740 tests per target framework: against the fake camera with the Aravis headers present, 721 run and 19 are skipped in Debug; the 2 `[OptimizedNativeFact]` tests also run in Release (see below).
 
 ## Native library
 
