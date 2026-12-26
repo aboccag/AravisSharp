@@ -118,9 +118,24 @@ internal static class CameraTestHelpers
     public static Camera OpenTestCamera() => new(ResolveTestDeviceId());
 
     /// <summary>
+    /// True when the loaded Aravis reads a monotonic clock (0.8.37 and later) for the system
+    /// timestamps and the frame times of the fake camera, false when it reads the time of day.
+    /// </summary>
+    public static bool AravisClockIsMonotonic =>
+        AravisSharp.Native.AravisLibrary.GetNativeVersion() >= new Version(0, 8, 37);
+
+    /// <summary>
+    /// Now, in microseconds, on the clock the loaded Aravis reads: g_get_monotonic_time, which is
+    /// the clock of <see cref="System.Diagnostics.Stopwatch"/>, or g_get_real_time.
+    /// </summary>
+    public static long AravisClockUs() => AravisClockIsMonotonic
+        ? (long)(System.Diagnostics.Stopwatch.GetTimestamp() * (1_000_000.0 / System.Diagnostics.Stopwatch.Frequency))
+        : (DateTime.UtcNow - DateTime.UnixEpoch).Ticks / TimeSpan.TicksPerMicrosecond;
+
+    /// <summary>
     /// GenICam feature names for the exposure time, SFNC spelling first. Modern
     /// SFNC-compliant firmware exposes "ExposureTime", while older firmware and the
-    /// Aravis fake camera (still true of arv-fake-camera.xml in 0.8.36) only expose the
+    /// Aravis fake camera (still true of arv-fake-camera.xml in 0.8.37) only expose the
     /// legacy "ExposureTimeAbs". Tests resolve the name at runtime so they work against
     /// either, on any native version.
     /// </summary>

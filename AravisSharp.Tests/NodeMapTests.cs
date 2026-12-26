@@ -61,9 +61,12 @@ public class NodeMapTests : IDisposable
         if (CameraTestHelpers.UsesFakeCamera)
         {
             Assert.Contains(categories["ImageFormatControl"], f => f.Name == "PixelFormat");
-            // AnalogControl is not referenced from Root in arv-fake-camera.xml, so it is not walked.
             Assert.Contains(categories["AcquisitionControl"], f => f.Name == "AcquisitionStart");
-            Assert.False(categories.ContainsKey("AnalogControl"));
+            // Root of arv-fake-camera.xml references AnalogControl from 0.8.37 on. Before, the
+            // category exists but is not reachable from Root, so it is not walked.
+            Assert.Equal(
+                AravisSharp.Native.AravisLibrary.GetNativeVersion() >= new Version(0, 8, 37),
+                categories.ContainsKey("AnalogControl"));
         }
     }
 
