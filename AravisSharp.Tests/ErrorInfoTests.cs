@@ -114,7 +114,7 @@ public class ErrorInfoTests
     // === #20: the read accessors of GenICamNode no longer drop the GError ===
 
     // A command node has no value: Aravis sets a real GError. It reports it with the code
-    // of the setter (ARV_GC_ERROR_SET_FROM_STRING_UNDEFINED, 11), in 0.8.36.
+    // of the setter (ARV_GC_ERROR_SET_FROM_STRING_UNDEFINED, 11), in 0.8.36 and 0.8.37.
     private const int GcErrorSetFromStringUndefined = 11;
 
     [NativeFact]

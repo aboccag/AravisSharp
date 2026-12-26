@@ -27,7 +27,7 @@ index 7339d4f39..a7ab514c2 100644
  
 +/*
 + * MODIFIED FILE: changed on 2026-12-26 for the libaravis that the AravisSharp package ships. This is not the file of
-+ * Aravis 0.8.36. Changes, all in the asynchronous mode: the context of a buffer is released before the buffer is given
++ * Aravis 0.8.37. Changes, all in the asynchronous mode: the context of a buffer is released before the buffer is given
 + * back; an empty buffer has no payload transfer; the payload transfers follow the memory of the buffer. The patches and
 + * their reasons are in patches/aravis/ of https://github.com/aboccag/AravisSharp.
 + */

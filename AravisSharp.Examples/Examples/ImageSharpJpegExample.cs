@@ -13,7 +13,7 @@ namespace AravisSharp.Examples;
 /// <remarks>
 /// <para>
 /// AravisSharp has no imaging dependency: <c>ImageHelper.SaveToJpeg</c> was removed in
-/// 0.8.36.1. <see cref="SaveToJpeg"/> below is its replacement: copy it into the application,
+/// 0.8.37. <see cref="SaveToJpeg"/> below is its replacement: copy it into the application,
 /// which references ImageSharp itself and so chooses its version and accepts its license
 /// (Six Labors Split License). ImageSharp 3.2 and later check for a Six Labors license key at
 /// build time: without one a Debug build warns and a Release build fails.

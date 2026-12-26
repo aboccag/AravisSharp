@@ -11,8 +11,9 @@ namespace AravisSharp.Tests;
 /// </summary>
 /// <remarks>
 /// The Aravis fake camera ignores triggers: its stream thread fills a buffer each time the
-/// wall clock (<c>g_get_real_time</c>) crosses a multiple of <c>AcquisitionFramePeriod</c>
-/// (aravis/src/arvfakecamera.c, <c>arv_fake_camera_get_sleep_time_for_next_frame</c>). So
+/// clock of Aravis (<c>g_get_monotonic_time</c>, or <c>g_get_real_time</c> before 0.8.37)
+/// crosses a multiple of <c>AcquisitionFramePeriod</c> (aravis/src/arvfakecamera.c,
+/// <c>arv_fake_camera_get_sleep_time_for_next_frame</c>). So
 /// the tests set a 5 s period and start just after such a multiple: the frame is then due
 /// about 4.5 s later, which leaves a window in which <c>AcquireSingleFrame</c> is known to be
 /// waiting. The same thread sleeps until the next multiple before it can be stopped, so the
@@ -40,10 +41,10 @@ public class AcquireSingleFrameTests
         }
     }
 
-    /// <summary>Waits until the wall clock is 100 to 600 ms past a multiple of the frame period.</summary>
+    /// <summary>Waits until the clock of Aravis is 100 to 600 ms past a multiple of the frame period.</summary>
     private static void WaitForStartOfFramePeriod()
     {
-        long phase = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() % FramePeriodMs;
+        long phase = CameraTestHelpers.AravisClockUs() / 1000 % FramePeriodMs;
         if (phase < 100)
             Thread.Sleep((int)(100 - phase));
         else if (phase > 600)

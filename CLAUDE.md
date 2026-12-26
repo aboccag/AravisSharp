@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-AravisSharp is a C# binding for the [Aravis](https://github.com/AravisProject/aravis) industrial camera library. It targets the Aravis 0.8.36 / `libaravis-0.8` ABI and supports USB3 Vision and GigE Vision cameras on Windows, Linux, and macOS.
+AravisSharp is a C# binding for the [Aravis](https://github.com/AravisProject/aravis) industrial camera library. It targets the Aravis 0.8.37 / `libaravis-0.8` ABI and supports USB3 Vision and GigE Vision cameras on Windows, Linux, and macOS.
 
 The `aravis/` directory is a **git submodule** containing the Aravis C source. It is built into native libraries by CI — do not modify it. Fixes go in `patches/aravis/` (see "Aravis patches").
 
@@ -103,7 +103,7 @@ AravisSharp/
 
 ### Versioning scheme
 
-Package versions mirror the native Aravis target: `v0.8.36` targets `libaravis-0.8` ABI at version 0.8.36. Fixes on the same Aravis version, in the binding or in `patches/aravis/`, use a fourth component (`v0.8.36.1`). Controlled by `AravisNativeVersion` and `AravisSharpPatchVersion` properties in [AravisSharp.csproj](AravisSharp/AravisSharp.csproj). The CI pipeline validates that the `aravis/` submodule version matches `AravisNativeVersion` on every build.
+Package versions mirror the native Aravis target: `v0.8.37` targets `libaravis-0.8` ABI at version 0.8.37. Fixes on the same Aravis version, in the binding or in `patches/aravis/`, use a fourth component (`v0.8.37.1`). Controlled by `AravisNativeVersion` and `AravisSharpPatchVersion` properties in [AravisSharp.csproj](AravisSharp/AravisSharp.csproj). The CI pipeline validates that the `aravis/` submodule version matches `AravisNativeVersion` on every build.
 
 ### Aravis patches
 

@@ -14,7 +14,7 @@ namespace AravisSharp.Tests.RedTeam;
 /// </summary>
 /// <remarks>
 /// No camera or stream is needed: the test forges the private fields of a buffer it
-/// allocated, with the Aravis 0.8.36 layout on a 64-bit process (arvbufferprivate.h), through
+/// allocated, with the Aravis 0.8.36 and 0.8.37 layout on a 64-bit process (arvbufferprivate.h), through
 /// <see cref="ForgedBuffer"/>, which checks the layout before writing. The reader never
 /// touches the pixels, so the forged view is not read.
 /// </remarks>

@@ -6,7 +6,7 @@ namespace AravisSharp.Tests;
 
 /// <summary>
 /// Gives a buffer allocated by the test the metadata of a filled image, by writing the private
-/// fields of the native buffer with the Aravis 0.8.36 layout on a 64-bit process
+/// fields of the native buffer with the Aravis 0.8.36 and 0.8.37 layout on a 64-bit process
 /// (aravis/src/arvbufferprivate.h), as the red team's
 /// <c>RedTeam.ReadImagePartBoundsRedTeamTests</c> does. The layout is checked before anything
 /// is written, and the getters must read back what was forged. Use from a

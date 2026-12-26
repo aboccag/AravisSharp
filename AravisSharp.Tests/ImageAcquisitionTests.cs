@@ -308,6 +308,31 @@ public class ImageAcquisitionTests : IDisposable
         }
     }
 
+    // #41: Aravis 0.8.37 replaced the time of day by a monotonic clock. An application that takes
+    // SystemTimestamp for a date is only warned by the documentation, which this test pins.
+    [NativeFact]
+    public void AcquireFrame_SystemTimestamp_ShouldComeFromTheDocumentedClock()
+    {
+        const long marginUs = 50_000; // the time of day can be adjusted between two readings
+        _camera.SetAcquisitionMode(ArvAcquisitionMode.Continuous);
+        using var stream = CreateStreamWithBuffers(_camera, 5, out _);
+
+        long before = CameraTestHelpers.AravisClockUs();
+        _camera.StartAcquisition();
+        try
+        {
+            using var buffer = stream.PopBuffer(timeoutMs: 5000);
+            long after = CameraTestHelpers.AravisClockUs();
+            Assert.NotNull(buffer);
+            Assert.Equal(ArvBufferStatus.Success, buffer.Status);
+            Assert.InRange((long)(buffer.SystemTimestamp / 1000), before - marginUs, after + marginUs);
+        }
+        finally
+        {
+            _camera.StopAcquisition();
+        }
+    }
+
     [NativeFact]
     public void AcquireFrame_CopyDataShouldMatchSpanData()
     {
