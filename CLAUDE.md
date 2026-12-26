@@ -107,7 +107,7 @@ Package versions mirror the native Aravis target: `v0.8.36` targets `libaravis-0
 
 ### Aravis patches
 
-The shipped Aravis is the submodule plus `patches/aravis/*.patch` (#39). `.github/scripts/prepare-aravis-source.sh` applies them, in name order and exactly, to a copy (`_aravis-src/`) that every build compiles; there is no option to skip them.
+The shipped Aravis is the submodule plus `patches/aravis/*.patch` (#39). `.github/scripts/prepare-aravis-source.sh` applies them, in name order and without fuzz (git accepts a shift of the lines), to a copy (`_aravis-src/`) that every build compiles; there is no option to skip them.
 
 - **A patch** is in `git format-patch` form. Between `---` and the diff, it states its origin, its license and when to remove it. Never write the number or the URL of an upstream issue or pull request in a commit or an issue here: GitHub would show it there.
 - **After a submodule update**, a patch that no longer applies stops the build: read it again, then refresh it or remove it when upstream has the fix. Update the notice in the last patch.

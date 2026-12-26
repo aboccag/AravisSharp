@@ -65,6 +65,14 @@ u3v_emulator_errors (void)
 	return __atomic_load_n (&errors, __ATOMIC_SEQ_CST);
 }
 
+static int n_late_callbacks;
+
+int
+u3v_emulator_late_callbacks (void)
+{
+	return __atomic_load_n (&n_late_callbacks, __ATOMIC_SEQ_CST);
+}
+
 /* ---- The live blocks of memory, 32 KiB and more ---- */
 
 #define MIN_BLOCK 32768
@@ -547,6 +555,7 @@ send_packet (void)
 	complete (node);
 	if (is_trailer && late != NULL) {
 		usleep (5000);
+		__atomic_add_fetch (&n_late_callbacks, 1, __ATOMIC_SEQ_CST);
 		complete (late);
 		late = NULL;
 	}

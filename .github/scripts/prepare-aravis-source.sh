@@ -4,7 +4,7 @@
 # itself is never changed.
 #
 # There is no option to skip the patches: without them, the package would ship a library that
-# writes USB3 images in freed memory (#38, #39). Any patch that does not apply exactly, or that
+# writes USB3 images in freed memory (#38, #39). Any patch that does not apply without fuzz, or that
 # changes nothing, stops the build. After an update of the submodule, that means: read the
 # patch again, then refresh it or remove it (its header says when).
 #
@@ -33,9 +33,10 @@ rm -rf "$src"
 mkdir "$src"
 # From the commit, not the checkout, so no local change gets in. autocrlf: on Windows, git
 # archive would convert the line endings, and no patch would apply. safe.directory: in a
-# container or under MSYS2, the checkout belongs to another user.
+# container or under MSYS2, the checkout belongs to another user. tar -m: with the date of the
+# commit, a build tree left by an older commit would keep its objects.
 commit=$(git -c safe.directory='*' -C aravis rev-parse HEAD)
-git -c safe.directory='*' -c core.autocrlf=false -C aravis archive --format=tar "$commit" | tar -xf - -C "$src"
+git -c safe.directory='*' -c core.autocrlf=false -C aravis archive --format=tar "$commit" | tar -xmf - -C "$src"
 
 # Inside a repository, git apply silently ignores a path outside the current folder of that
 # repository, and exits with 0. The ceiling hides the repository; it must be an absolute path.

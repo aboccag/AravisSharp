@@ -7,6 +7,7 @@
  *   empty     the first buffer has a size of 0
  *   repush    popped buffers are pushed back at once, while the stream is still in its callback
  */
+#define _GNU_SOURCE   /* RTLD_DEFAULT */
 #include <arv.h>
 #include <dlfcn.h>
 #include <stdio.h>
@@ -53,6 +54,7 @@ int
 main (int argc, char **argv)
 {
 	int (*emulator_errors) (void) = (int (*) (void)) dlsym (RTLD_DEFAULT, "u3v_emulator_errors");
+	int (*late_callbacks) (void) = (int (*) (void)) dlsym (RTLD_DEFAULT, "u3v_emulator_late_callbacks");
 	const char *name = argc == 2 ? argv[1] : "";
 	gboolean replace = !strcmp (name, "replace"), smaller = !strcmp (name, "smaller"), empty = !strcmp (name, "empty");
 	int n_good = 0, n_popped = 0, i;
@@ -63,7 +65,7 @@ main (int argc, char **argv)
 	size_t payload;
 
 	slow_callback = !strcmp (name, "repush");
-	if (!(replace || smaller || empty || slow_callback || !strcmp (name, "same")) || emulator_errors == NULL) {
+	if (!(replace || smaller || empty || slow_callback || !strcmp (name, "same")) || emulator_errors == NULL || late_callbacks == NULL) {
 		fprintf (stderr, "usage: LD_PRELOAD=u3v-emulator.so stream-check same|replace|smaller|empty|repush\n");
 		return 2;
 	}
@@ -103,6 +105,12 @@ main (int argc, char **argv)
 	arv_camera_stop_acquisition (camera, NULL);
 	g_object_unref (stream);
 	g_object_unref (camera);
+
+	/* Without this, a late mode that does nothing would pass. */
+	if (g_getenv ("U3V_LATE_PAYLOAD") != NULL && late_callbacks () < N_FRAMES / 4) {
+		fprintf (stderr, "only %d callbacks came late\n", late_callbacks ());
+		return 2;
+	}
 
 	/* A buffer of a wrong size shifts the transfers of the frames that follow, and a frame whose trailer comes before
 	 * its last payload is incomplete for Aravis: only the memory and the return of the buffers are checked then. */
