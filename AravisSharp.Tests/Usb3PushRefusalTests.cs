@@ -78,6 +78,18 @@ public class Usb3PushRefusalTests
         Assert.Equal((IntPtr)0x2000, Assert.Single(record.Entries).Value.Data);
     }
 
+    // Issue #39: the patched Aravis follows the memory of the buffer.
+    [Fact]
+    public void Record_ReplacementsAllowed_AcceptsOtherMemoryAndRecordsNothing()
+    {
+        var record = new PushedBufferRecord(replacementsAllowed: true);
+        record.Add(0x1000, 0x2000, Size);
+
+        record.ThrowIfRefused(0x1000, 0x3000, 2 * Size, "p");
+        Assert.Empty(record.Entries);
+        Assert.Throws<ArgumentException>(() => record.ThrowIfRefused(0x1000, 0x3000, 0, "p"));
+    }
+
     // --- PushBuffer on a stream with a record ---
 
     [FakeCameraFact]
@@ -284,6 +296,70 @@ public class Usb3PushRefusalTests
         Assert.Throws<ArgumentException>(() => stream.PushBuffer(buffer));
     }
 
+    // --- Patched or not (#39) ---
+
+    [FakeCameraTheory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void Stream_OfTheGuardedType_AllowsReplacementsOnlyWhenTheTypeSaysItIsPatched(int level, bool allowed)
+    {
+        using var camera = CameraTestHelpers.OpenTestCamera();
+        IntPtr native = CreateNativeStream(camera); // registers the type
+        IntPtr type = GLibNative.TypeFromName("ArvFakeStream");
+        uint quark = g_quark_from_string(Stream.PatchLevelKey);
+        g_type_set_qdata(type, quark, level);
+        try
+        {
+            using var stream = new Stream(native, usb3TypeName: "ArvFakeStream");
+
+            Assert.Equal(allowed, stream.PushedBuffers!.ReplacementsAllowed);
+            using var empty = new AravisBuffer(0);
+            Assert.Throws<ArgumentException>(() => stream.PushBuffer(empty));
+        }
+        finally
+        {
+            g_type_set_qdata(type, quark, 0);
+        }
+    }
+
+    // Both markers come from the last patch of patches/aravis/. The one on the type is set by the
+    // initialisation of the class, that is by the code that runs. A library that has only one of
+    // them, or a name that differs from the binding's, fails here.
+    [NativeFact]
+    public void PatchLevel_OfTheUsb3StreamType_IsTheOneTheLibraryExports()
+    {
+        IntPtr library = LoadedAravis();
+        int exported = NativeLibrary.TryGetExport(library, "aravissharp_patch_level", out IntPtr function)
+            ? Marshal.GetDelegateForFunctionPointer<PatchLevelFn>(function)()
+            : 0;
+        IntPtr type = RegisterUsb3StreamType();
+        IntPtr initialised = g_type_class_ref(type);
+        try
+        {
+            Assert.Equal(exported, GLibNative.GetTypeData(type, Stream.PatchLevelKey));
+        }
+        finally
+        {
+            g_type_class_unref(initialised);
+        }
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int PatchLevelFn();
+
+    [DllImport("gobject-2.0", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void g_type_set_qdata(IntPtr type, uint quark, nint data);
+
+    [DllImport("gobject-2.0", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr g_type_class_ref(IntPtr type);
+
+    [DllImport("gobject-2.0", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void g_type_class_unref(IntPtr typeClass);
+
+    [DllImport("glib-2.0", CallingConvention = CallingConvention.Cdecl)]
+    private static extern uint g_quark_from_string([MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+
     // A wrong name would turn the refusal off without a sign. Fails too on a libaravis built
     // without USB: neither the package nor the distributions the CI uses ship one.
     [NativeFact]
@@ -295,9 +371,17 @@ public class Usb3PushRefusalTests
         Assert.Equal(expected, GLibNative.TypeFromName(Stream.Usb3StreamTypeName));
     }
 
+    // The library of the binding: NativeLibrary.Load ignores its resolver, and can find another one.
+    private static IntPtr LoadedAravis()
+    {
+        IntPtr library = AravisLibrary.ResolveDllImport(AravisNative.LibraryName, typeof(AravisNative).Assembly, null);
+        Assert.NotEqual(IntPtr.Zero, library);
+        return library;
+    }
+
     private static IntPtr RegisterUsb3StreamType()
     {
-        IntPtr library = NativeLibrary.Load(AravisNative.LibraryName, typeof(AravisNative).Assembly, null);
+        IntPtr library = LoadedAravis();
         return Marshal.GetDelegateForFunctionPointer<GetTypeFn>(NativeLibrary.GetExport(library, "arv_uv_stream_get_type"))();
     }
 
@@ -332,13 +416,14 @@ public class Usb3PushRefusalTests
 
     /// <summary>
     /// Replaces each popped buffer after an allocation of the application, the pattern that
-    /// overwrote that allocation, until a push is refused. Which push it is depends on the
-    /// allocator: without any refusal the test proves nothing, and fails saying so.
+    /// overwrote that allocation. With the patched Aravis (#39), every push is accepted and every
+    /// image arrives in its buffer. With another one, a push is refused. Which push it is depends on
+    /// the allocator: without any refusal the test proves nothing, and fails saying so.
     /// </summary>
     [Usb3CameraFact]
-    public unsafe void PushBuffer_BuffersReplacedOnAUsb3Camera_IsRefusedBeforeAnyMemoryIsOverwritten()
+    public unsafe void PushBuffer_BuffersReplacedOnAUsb3Camera_NeverOverwritesOtherMemory()
     {
-        const int maxFrames = 200, blockCount = 4;
+        const int blockCount = 4;
         const byte sentinel = 0xEE, blockFill = 0xCC;
         using var camera = CameraTestHelpers.OpenTestCamera();
         CameraTestHelpers.ConfigureForAcquisition(camera);
@@ -356,6 +441,8 @@ public class Usb3PushRefusalTests
         {
             using var stream = camera.CreateStream();
             Assert.NotNull(stream.PushedBuffers);
+            bool patched = stream.PushedBuffers.ReplacementsAllowed;
+            int maxFrames = patched ? 60 : 200;
             for (int i = 0; i < 4; i++)
                 stream.PushBuffer(NewBuffer());
 
@@ -400,6 +487,11 @@ public class Usb3PushRefusalTests
 
             Assert.All(blocks, block => Assert.True(new ReadOnlySpan<byte>((void*)block, payload).IndexOfAnyExcept(blockFill) < 0,
                 "a block of the application was overwritten"));
+            if (patched)
+            {
+                Assert.Null(refusal);
+                return;
+            }
             Assert.True(refusal != null,
                 $"Inconclusive: the allocator never gave a known address with other memory in {frames} frames.");
 

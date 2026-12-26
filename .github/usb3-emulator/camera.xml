@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RegisterDescription ModelName="Emu" VendorName="Emu" ToolTip="t" StandardNameSpace="None" SchemaMajorVersion="1" SchemaMinorVersion="0" SchemaSubMinorVersion="1" MajorVersion="1" MinorVersion="0" SubMinorVersion="0" ProductGuid="1" VersionGuid="1" xmlns="http://www.genicam.org/GenApi/Version_1_0">
+<Category Name="Root" NameSpace="Standard"><pFeature>PayloadSize</pFeature><pFeature>AcquisitionStart</pFeature><pFeature>AcquisitionStop</pFeature></Category>
+<Integer Name="PayloadSize" NameSpace="Standard"><pValue>PayloadSizeReg</pValue></Integer>
+<IntReg Name="PayloadSizeReg"><Address>0x40008</Address><Length>8</Length><AccessMode>RO</AccessMode><pPort>Device</pPort><Sign>Unsigned</Sign><Endianess>LittleEndian</Endianess></IntReg>
+<Command Name="AcquisitionStart" NameSpace="Standard"><pValue>AcqReg</pValue><CommandValue>1</CommandValue></Command>
+<Command Name="AcquisitionStop" NameSpace="Standard"><pValue>AcqReg</pValue><CommandValue>0</CommandValue></Command>
+<IntReg Name="AcqReg"><Address>0x50000</Address><Length>4</Length><AccessMode>RW</AccessMode><pPort>Device</pPort><Sign>Unsigned</Sign><Endianess>LittleEndian</Endianess></IntReg>
+<Port Name="Device" NameSpace="Standard"></Port>
+</RegisterDescription>

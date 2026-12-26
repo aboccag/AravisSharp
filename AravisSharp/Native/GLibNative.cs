@@ -241,6 +241,27 @@ public static class GLibNative
         }
     }
 
+    [DllImport(GLibLibraryName, CallingConvention = CallingConvention.Cdecl)]
+    private static extern uint g_quark_try_string(IntPtr text);
+
+    [DllImport(GObjectLibraryName, CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr g_type_get_qdata(IntPtr type, uint quark);
+
+    /// <summary>The integer attached to <paramref name="type"/> under <paramref name="key"/>, or 0 when there is none.</summary>
+    internal static long GetTypeData(IntPtr type, string key)
+    {
+        IntPtr native = Marshal.StringToCoTaskMemUTF8(key);
+        try
+        {
+            uint quark = g_quark_try_string(native);
+            return quark == 0 ? 0 : g_type_get_qdata(type, quark);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(native);
+        }
+    }
+
     private static string TypeName(IntPtr type) =>
         Marshal.PtrToStringUTF8(g_type_name(type)) ?? $"GType {type}";
 

@@ -4,6 +4,8 @@
 # version is, resolved here at build time while the package manager still knows it.
 #
 # fetch-release-sources.sh parses this file on a release tag, so keep its shape:
+#   - "Patch <file> sha256=<hex>" lines, right after the first line: what
+#     prepare-aravis-source.sh applied to that commit;
 #   - "Bundled ...:"               then "  <file>: <package> <version>" lines;
 #   - "Linked in statically: <package> <version> (...)";
 #   - "Corresponding source ...:"  then "  <package> <version>: <https url> [sha256=<hex>]"
@@ -21,6 +23,9 @@ fail() { echo "::error::$*" >&2; exit 1; }
 aravis_version=$(sed -nE "s|^project *\(.*[^_]version: *'([^']+)'.*|\1|p" aravis/meson.build | head -n 1)
 # safe.directory: the MSYS2 git on the Windows runner sees the checkout as owned by another user.
 aravis_commit=$(git -c safe.directory='*' -C aravis rev-parse HEAD)
+
+patches=_aravis-src/aravissharp-patches.txt
+[ -s "$patches" ] || fail "no $patches: Aravis was not built from prepare-aravis-source.sh"
 
 # The MSYS2 source package carries the PKGBUILD, its patches and the upstream sources. It is
 # named after the pkgbase (mingw-w64-gettext for mingw-w64-x86_64-gettext-runtime), which
@@ -58,6 +63,7 @@ homebrew_sources() {
 
 {
     echo "Aravis $aravis_version, built from aravis commit $aravis_commit"
+    cat "$patches"
     case "$(uname -s)" in
         MINGW*|MSYS*)
             prefix=${MINGW_PREFIX:?run in an MSYS2 MinGW-type shell: MINGW_PREFIX is not set}

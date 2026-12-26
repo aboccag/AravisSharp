@@ -67,7 +67,8 @@ jobs:
           # Homebrew libxml2 is keg-only — expose its pkg-config path
           libxml2_prefix="$(brew --prefix libxml2)"
           export PKG_CONFIG_PATH="$libxml2_prefix/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-          meson setup _build aravis ${{ env.MESON_OPTS }} --prefix="$PWD/_install"
+          .github/scripts/prepare-aravis-source.sh
+          meson setup _build _aravis-src ${{ env.MESON_OPTS }} --prefix="$PWD/_install"
           ninja -C _build install
 
       - name: Collect and fix native libs (macOS)
@@ -107,7 +108,8 @@ jobs:
           CC: gcc
           CXX: g++
         run: |
-          meson setup _build aravis ${{ env.MESON_OPTS }} --prefix="$MINGW_PREFIX"
+          .github/scripts/prepare-aravis-source.sh
+          meson setup _build _aravis-src ${{ env.MESON_OPTS }} --prefix="$MINGW_PREFIX"
           ninja -C _build install
 
       - name: Collect native DLLs (Windows)
@@ -213,7 +215,8 @@ jobs:
           sudo apt-get install -y \
             libglib2.0-dev libxml2-dev libusb-1.0-0-dev \
             meson ninja-build pkg-config
-          meson setup _build aravis \
+          .github/scripts/prepare-aravis-source.sh
+          meson setup _build _aravis-src \
             --buildtype=release --prefix=/usr/local \
             -Dviewer=disabled -Dtests=false -Ddocumentation=disabled \
             -Dintrospection=disabled -Dgst-plugin=disabled
@@ -226,6 +229,33 @@ jobs:
         run: |
           dotnet test AravisSharp.Tests/ -c Release \
             --logger "console;verbosity=normal"
+
+  # No runner has a USB3 camera, and the fake camera is not a USB3 one: without this job, nothing
+  # runs the code that patches/aravis/ changes (#39). It takes the library that ships.
+  usb3-emulator:
+    name: USB3 stream on an emulated camera
+    needs: build-native-linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libglib2.0-dev libxml2-dev libusb-1.0-0-dev \
+            meson ninja-build pkg-config
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-x64
+          path: _native/
+
+      - name: Run the shipped library, and an unpatched one
+        run: .github/usb3-emulator/run.sh _native
 
   # The samples (ImageSharp JPEG, OpenCvSharp Mat, ...) live only in AravisSharp.Examples, which
   # no other job compiles. Debug, because ImageSharp 3.2 fails a Release build without a Six
@@ -252,7 +282,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   pack:
     name: Pack NuGet
-    needs: [build-native, build-native-linux, test-dotnet, build-examples]
+    needs: [build-native, build-native-linux, test-dotnet, usb3-emulator, build-examples]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -287,6 +317,9 @@ jobs:
             cp -r "$src/." "$dest/"
           done
           find AravisSharp/runtimes -type f | sort
+
+      - name: Check every platform was built with the Aravis patches
+        run: .github/scripts/verify-aravis-patches.sh _native
 
       # A new transitive dependency must not ship before its license has been reviewed.
       - name: Check every bundled library is covered by the notices

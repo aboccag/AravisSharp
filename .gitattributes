@@ -1,3 +1,5 @@
 # Shell scripts run under bash on every CI runner, MSYS2 included: CRLF breaks them
 # on Windows checkouts, where core.autocrlf is on by default.
 *.sh text eol=lf
+# A patch must keep its line endings: with CRLF it does not apply.
+*.patch -text

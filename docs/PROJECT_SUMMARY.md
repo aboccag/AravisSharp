@@ -27,9 +27,11 @@ AravisSharp/
 │   ├── PROJECT_SUMMARY.md          # This file
 │   └── *-spec.md                   # Specs of the issues, one per issue
 │
-├── aravis/                         # Aravis C source (git submodule, built by CI)
+├── aravis/                         # Aravis C source (git submodule, never modified)
+├── patches/aravis/                 # Fixes applied to a copy of it, in every shipped build
 ├── .github/
 │   ├── workflows/build-and-publish.yml  # Native builds, tests, pack, package smoke, publish
+│   ├── usb3-emulator/              # Emulated USB3 camera, for the patches
 │   └── scripts/                    # build-native-linux / collect-native-* / verify-native-* / record-native-versions
 │
 ├── build-native-linux-local.sh     # Run the CI Linux build locally into AravisSharp/runtimes/
@@ -153,7 +155,10 @@ The exact file list per platform is in `THIRD-PARTY-NOTICES.md`; CI derives it f
 
 | Script | Platform | Purpose |
 |--------|----------|---------|
-| `.github/scripts/build-native-linux.sh` | Linux (CI, `ubuntu:20.04` container) | Build libxml2 statically, then Aravis from the submodule |
+| `.github/scripts/build-native-linux.sh` | Linux (CI, `ubuntu:20.04` container) | Build libxml2 statically, then the patched Aravis |
+| `.github/scripts/prepare-aravis-source.sh` | All (CI and local) | Copy the submodule to `_aravis-src/` and apply `patches/aravis/` |
+| `.github/scripts/verify-aravis-patches.sh` | CI | Fail unless every platform was built with those patches |
+| `.github/usb3-emulator/run.sh` | Linux x64 | Run the USB3 stream of the shipped library on an emulated camera |
 | `.github/scripts/collect-native-{linux,windows,macos}.sh` | CI (MSYS2 UCRT64 shell on Windows) | Derive the native payload from the built binary |
 | `.github/scripts/verify-native-{linux,windows,macos}.sh` | CI | Fail if anything is neither bundled nor system-provided |
 | `.github/scripts/record-native-versions.sh` | CI | Write `aravis-native-versions.txt` |
