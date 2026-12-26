@@ -4,8 +4,8 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Package versions mirror the native Aravis version they target (`0.8.36` targets
-`libaravis-0.8` at 0.8.36; managed-only fixes use a fourth component such as
-`0.8.36.1`), so this project does not follow plain Semantic Versioning. See the
+`libaravis-0.8` at 0.8.36; fixes on the same Aravis version, in the binding or as patches of the
+bundled libraries, use a fourth component such as `0.8.36.1`), so this project does not follow plain Semantic Versioning. See the
 *Versioning* section of the README.
 
 ## [Unreleased]
@@ -209,12 +209,17 @@ get another result.
   documented. The memory now comes from `g_try_malloc` and is still freed by
   `g_free` with the native buffer. Linux can grant more memory than it has, and may still end
   the process when such a buffer is filled (#34).
-- **Breaking:** on a USB3 Vision stream, `Stream.PushBuffer` refuses a buffer that Aravis would
-  fill in the wrong memory: with `InvalidOperationException` when it replaces a freed buffer at the
-  same native address, with other memory or another size, and with `ArgumentException` when it is
-  empty. Aravis wrote such frames into the freed memory, returned them as `Success` without their
-  image, or aborted the process. The refused buffer stays open. Push popped buffers back instead of
-  replacing them (#38).
+- The bundled Aravis is built with patches (`patches/aravis/`) that fix three defects of its USB3
+  Vision stream. A new buffer in place of a freed one got its image written in the freed memory, or
+  came back as `Success` without its image. An empty buffer could abort the process. A buffer pushed
+  back at once could be lost, until no frame arrived (#39).
+- **Breaking:** on a USB3 Vision stream, `Stream.PushBuffer` refuses an empty buffer with
+  `ArgumentException` (#38).
+- **Breaking** with another Aravis than the bundled one (a system libaravis, or your own build): on a
+  USB3 Vision stream, `Stream.PushBuffer` refuses with `InvalidOperationException` a buffer that
+  replaces a freed one at the same native address, with other memory or another size, since that
+  Aravis would write the image in the freed memory. The refused buffer stays open. Push popped buffers
+  back instead of replacing them (#38).
 - `Camera.AcquireSingleFrame` throws `AravisException` when the camera reports a payload size of 0
   (#38).
 

@@ -80,13 +80,13 @@ The Windows and macOS file sets are derived from the built binary by CI, not lis
 
 ## Building Native Libraries
 
-The packaged runtimes are built by CI (`.github/workflows/build-and-publish.yml`) from the `aravis/` submodule with Meson and Ninja. The same scripts run off CI:
+The packaged runtimes are built by CI (`.github/workflows/build-and-publish.yml`) from the `aravis/` submodule with Meson and Ninja. `.github/scripts/prepare-aravis-source.sh` first copies it to `_aravis-src/` and applies `patches/aravis/`; the builds compile that copy, and the verify scripts refuse a library built without it. The same scripts run off CI:
 
 | Platform | Build | Collect payload | Verify payload |
 |----------|-------|-----------------|----------------|
 | Linux (x64, arm64) | `.github/scripts/build-native-linux.sh` (in an `ubuntu:20.04` container; builds libxml2 statically with `build-libxml2-static.sh`) | `collect-native-linux.sh` | `verify-native-linux.sh` |
-| Windows (x64) | `meson setup` + `ninja install` into `$MINGW_PREFIX`, in an MSYS2 **UCRT64** shell | `collect-native-windows.sh` (ldd) | `verify-native-windows.sh` |
-| macOS (arm64) | `meson setup` + `ninja install` against Homebrew GLib / libxml2 / libusb | `collect-native-macos.sh` (recursive otool walk, `install_name_tool`, ad-hoc `codesign`) | `verify-native-macos.sh` |
+| Windows (x64) | `prepare-aravis-source.sh`, then `meson setup` + `ninja install` into `$MINGW_PREFIX`, in an MSYS2 **UCRT64** shell | `collect-native-windows.sh` (ldd) | `verify-native-windows.sh` |
+| macOS (arm64) | `prepare-aravis-source.sh`, then `meson setup` + `ninja install` against Homebrew GLib / libxml2 / libusb | `collect-native-macos.sh` (recursive otool walk, `install_name_tool`, ad-hoc `codesign`) | `verify-native-macos.sh` |
 
 `record-native-versions.sh` then writes `aravis-native-versions.txt`. The Meson options, package lists and exact commands are in the workflow; the Windows scripts must run in an MSYS2 UCRT64 shell (they read `MINGW_PREFIX`). The collect scripts derive the dependency set from the built binary and the verify scripts fail closed if anything is neither bundled nor provided by the system — never replace them with a hand-written file list.
 

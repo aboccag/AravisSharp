@@ -237,6 +237,8 @@ AravisSharp uses a `NativeLibrary.SetDllImportResolver` to map logical library n
 
 The resolver tries the copies shipped with the application first — its directory, then `runtimes/{rid}/native/` (NuGet layout) — and falls back to the system search path, so a system-wide Aravis never silently replaces the bundled one.
 
+The bundled Aravis 0.8.36 carries fixes for its USB3 Vision stream that the upstream release does not have ([`patches/aravis/`](https://github.com/aboccag/AravisSharp/tree/main/patches/aravis)). With another Aravis, `Stream.PushBuffer` refuses on a USB3 camera a new buffer that this Aravis would fill in the memory of a freed one.
+
 ## NuGet Packages
 
 A single `AravisSharp` package carries the managed library and the native runtimes under `runtimes/{rid}/native/`:
@@ -255,7 +257,7 @@ The bundled libraries keep their own licenses: see [THIRD-PARTY-NOTICES.md](http
 
 AravisSharp package versions intentionally start with the target native Aravis release. A package or tag named `v0.8.36` targets Aravis `0.8.36` / `libaravis-0.8`; same-native fixes use a fourth component such as `v0.8.36.1`.
 
-Use `v0.8.36.N` for managed binding fixes, bundled dependency updates, or native security backports that keep the public Aravis target at `0.8.36`. If a security issue affects every supported native line, release one patched package per supported line, for example `v0.8.36.1` and `v0.8.35.2`, so consumers can update without changing native ABI expectations. When the upstream Aravis version changes, start a new line such as `v0.8.37`.
+Use `v0.8.36.N` for managed binding fixes, bundled dependency updates, or patches of the bundled Aravis (`patches/aravis/`) that keep the public Aravis target at `0.8.36`. If a security issue affects every supported native line, release one patched package per supported line, for example `v0.8.36.1` and `v0.8.35.2`, so consumers can update without changing native ABI expectations. When the upstream Aravis version changes, start a new line such as `v0.8.37`.
 
 ## Features
 
@@ -291,4 +293,4 @@ Use `v0.8.36.N` for managed binding fixes, bundled dependency updates, or native
 
 AravisSharp is licensed under the [Mozilla Public License 2.0](https://github.com/aboccag/AravisSharp/blob/main/LICENSE): you can use it in proprietary applications, and changes to AravisSharp's own files must be published under the MPL-2.0.
 
-The native libraries bundled in the package keep their own licenses. Aravis is licensed under [LGPL-2.1-or-later](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html), which permits use in proprietary applications as long as the LGPL library can be replaced by the end user; the package ships it as separate files under `runtimes/`. See [THIRD-PARTY-NOTICES.md](https://github.com/aboccag/AravisSharp/blob/main/THIRD-PARTY-NOTICES.md).
+The native libraries bundled in the package keep their own licenses. Aravis is licensed under [LGPL-2.1-or-later](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html), which permits use in proprietary applications as long as the LGPL library can be replaced by the end user; the package ships it, with a few fixes, as separate files under `runtimes/`. See [THIRD-PARTY-NOTICES.md](https://github.com/aboccag/AravisSharp/blob/main/THIRD-PARTY-NOTICES.md).

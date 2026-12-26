@@ -25,19 +25,31 @@ first and the system search path when there are none.
 | mingw-w64 winpthreads | MIT | `winpthreads.txt` | <https://www.mingw-w64.org/> |
 | zlib | Zlib | `zlib.txt` | <https://zlib.net/> |
 
+## Aravis is modified
+
+The bundled Aravis is not the unmodified upstream release: it is built with the patches of
+`patches/aravis/` in this repository. They change one file, `src/arvuvstream.c`, to fix defects
+of the asynchronous USB3 Vision stream: an image written in the memory of a freed buffer, a
+crash with an empty buffer, and a buffer lost when it is pushed back at once. They also add one
+exported function, `aravissharp_patch_level`. The modified file carries a dated notice. Each
+patch states its origin and is under LGPL-2.1-or-later, like the file. Report a problem with this
+build to AravisSharp, not to the Aravis project.
+
 ## Exact versions and corresponding source
 
 Aravis is built from the `aravis/` git submodule, at the commit recorded in this repository
-for the package version. On Linux, libxml2 is built from the release tarball pinned, with
+for the package version, with the patches above applied by
+`.github/scripts/prepare-aravis-source.sh`. On Linux, libxml2 is built from the release tarball pinned, with
 its checksum, in `.github/scripts/build-libxml2-static.sh`. The other libraries come from the
 platform's package manager at build time: MSYS2 `mingw-w64-ucrt-x86_64-*` packages on Windows,
 Homebrew bottles on macOS. Every `runtimes/{rid}/native/` folder contains
-`aravis-native-versions.txt`, which records the Aravis commit, the exact versions bundled
+`aravis-native-versions.txt`, which records the Aravis commit, its patches, the exact versions bundled
 for that platform and where the source of each was obtained.
 
 The complete corresponding source of each release is attached to that release's page on
 GitHub, <https://github.com/aboccag/AravisSharp/releases>: `aravis-<version>-<commit>.tar.gz`
-holds the Aravis source, and `native-sources-<rid>.tar` holds, for each platform, the source
+holds the unmodified Aravis source, `aravissharp-patches-<version>-<commit>.tar.gz` the patches,
+and `native-sources-<rid>.tar` holds, for each platform, the source
 of every library bundled for it — the MSYS2 source packages (upstream source, `PKGBUILD` and
 patches) for `win-x64`; the upstream archive, the Homebrew formula and its patches for
 `osx-arm64`; the libxml2 release tarball for the Linux platforms — with that platform's

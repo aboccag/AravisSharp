@@ -130,8 +130,9 @@ if (frame != null)
 camera.StopAcquisition();
 ```
 
-Return the popped buffer itself, not a new one: a USB3 stream can refuse a buffer that replaces a
-freed one (`InvalidOperationException`).
+Return the popped buffer itself, not a new one: it saves an allocation per frame. With another Aravis
+than the bundled one, a USB3 stream can refuse a buffer that replaces a freed one
+(`InvalidOperationException`).
 
 ### 6. GenICam Features (NodeMap)
 
