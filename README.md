@@ -2,7 +2,7 @@
 
 [![NuGet](https://img.shields.io/nuget/v/AravisSharp.svg)](https://www.nuget.org/packages/AravisSharp)
 
-**AravisSharp** is a C# binding for the [Aravis](https://github.com/AravisProject/aravis) industrial camera library, targeting the stable **Aravis 0.8.36 / libaravis-0.8** ABI and supporting **USB3 Vision** and **GigE Vision** cameras on Windows, Linux, and macOS.
+**AravisSharp** is a C# binding for the [Aravis](https://github.com/AravisProject/aravis) industrial camera library, targeting the stable **Aravis 0.8.37 / libaravis-0.8** ABI and supporting **USB3 Vision** and **GigE Vision** cameras on Windows, Linux, and macOS.
 
 > Think of it as an open-source alternative to vendor SDKs like Basler Pylon — one library, any GenICam camera.
 
@@ -51,7 +51,7 @@ dotnet add package AravisSharp
 sudo apt install -y libglib2.0-0 libusb-1.0-0   # usually already present
 ```
 
-**Option C — Build the packaged Aravis 0.8.36 from the submodule** (the CI steps, in an `ubuntu:20.04` container when docker is available):
+**Option C — Build the packaged Aravis 0.8.37 from the submodule** (the CI steps, in an `ubuntu:20.04` container when docker is available):
 ```bash
 ./build-native-linux-local.sh   # into AravisSharp/runtimes/linux-<arch>/native/, which dotnet pack bundles
 # A project reference does not copy it to the output: point the loader at it
@@ -172,7 +172,7 @@ if (buffer.Status == ArvBufferStatus.Success)
 
 AravisSharp has no NuGet dependency. `ImageHelper` writes PNG (with the binding's own encoder), PGM and raw files; for anything else, `Buffer.ReadImage` hands out a view of the frame and `PixelConversion` packs it into 8-bit grey, RGB or RGBA pixels that any imaging library loads. The application references that library itself, so the library, its version, its license and its native runtime packages are the application's choice. Two samples in [`AravisSharp.Examples/Examples`](https://github.com/aboccag/AravisSharp/tree/main/AravisSharp.Examples/Examples) show it, menu entries 15 and 16:
 
-- [`ImageSharpJpegExample.cs`](https://github.com/aboccag/AravisSharp/blob/main/AravisSharp.Examples/Examples/ImageSharpJpegExample.cs): JPEG export with [SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp) (Six Labors Split License). Its `SaveToJpeg` replaces `ImageHelper.SaveToJpeg`, removed in 0.8.36.1. ImageSharp 3.2 and later check for a Six Labors license key at build time: without one, a Debug build warns and a Release build fails.
+- [`ImageSharpJpegExample.cs`](https://github.com/aboccag/AravisSharp/blob/main/AravisSharp.Examples/Examples/ImageSharpJpegExample.cs): JPEG export with [SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp) (Six Labors Split License). Its `SaveToJpeg` replaces `ImageHelper.SaveToJpeg`, removed in 0.8.37. ImageSharp 3.2 and later check for a Six Labors license key at build time: without one, a Debug build warns and a Release build fails.
 - [`OpenCvSharpMatExample.cs`](https://github.com/aboccag/AravisSharp/blob/main/AravisSharp.Examples/Examples/OpenCvSharpMatExample.cs): a frame copied into an OpenCV `Mat` (B, G, R order) with [OpenCvSharp](https://github.com/shimat/opencvsharp) (Apache-2.0). The application adds the runtime package of its platform (`OpenCvSharp4.runtime.win`, `OpenCvSharp4.official.runtime.linux-x64`, ...).
 
 ```csharp
@@ -237,7 +237,7 @@ AravisSharp uses a `NativeLibrary.SetDllImportResolver` to map logical library n
 
 The resolver tries the copies shipped with the application first — its directory, then `runtimes/{rid}/native/` (NuGet layout) — and falls back to the system search path, so a system-wide Aravis never silently replaces the bundled one.
 
-The bundled Aravis 0.8.36 carries fixes for its USB3 Vision stream that the upstream release does not have ([`patches/aravis/`](https://github.com/aboccag/AravisSharp/tree/main/patches/aravis)). With another Aravis, `Stream.PushBuffer` refuses on a USB3 camera a new buffer that this Aravis would fill in the memory of a freed one.
+The bundled Aravis 0.8.37 carries fixes for its USB3 Vision stream that the upstream release does not have ([`patches/aravis/`](https://github.com/aboccag/AravisSharp/tree/main/patches/aravis)). With another Aravis, `Stream.PushBuffer` refuses on a USB3 camera a new buffer that this Aravis would fill in the memory of a freed one.
 
 ## NuGet Packages
 
@@ -255,16 +255,16 @@ The bundled libraries keep their own licenses: see [THIRD-PARTY-NOTICES.md](http
 
 ### Versioning
 
-AravisSharp package versions intentionally start with the target native Aravis release. A package or tag named `v0.8.36` targets Aravis `0.8.36` / `libaravis-0.8`; same-native fixes use a fourth component such as `v0.8.36.1`.
+AravisSharp package versions intentionally start with the target native Aravis release. A package or tag named `v0.8.37` targets Aravis `0.8.37` / `libaravis-0.8`; same-native fixes use a fourth component such as `v0.8.37.1`.
 
-Use `v0.8.36.N` for managed binding fixes, bundled dependency updates, or patches of the bundled Aravis (`patches/aravis/`) that keep the public Aravis target at `0.8.36`. If a security issue affects every supported native line, release one patched package per supported line, for example `v0.8.36.1` and `v0.8.35.2`, so consumers can update without changing native ABI expectations. When the upstream Aravis version changes, start a new line such as `v0.8.37`.
+Use `v0.8.37.N` for managed binding fixes, bundled dependency updates, or patches of the bundled Aravis (`patches/aravis/`) that keep the public Aravis target at `0.8.37`. If a security issue affects every supported native line, release one patched package per supported line, for example `v0.8.37.1` and `v0.8.36.1`, so consumers can update without changing native ABI expectations. When the upstream Aravis version changes, start a new line such as `v0.8.37`.
 
 ## Features
 
 - **Camera discovery** — enumerate USB3 Vision and GigE Vision devices
 - **High-level API** — `Camera`, `Stream`, `Buffer` with `IDisposable` and proper GObject ref-counting
 - **GenICam feature browser** — introspect features with type, access mode, range, and enumeration choices
-- **Audited native surface** — high-value 0.8.36 calls are hand checked; broad GIR generation is kept out of the public API until regenerated safely
+- **Audited native surface** — high-value 0.8.37 calls are hand checked; broad GIR generation is kept out of the public API until regenerated safely
 - **Hand-crafted bindings** — curated, documented, with correct error handling
 - **Zero-copy image access** — `ReadOnlySpan<byte>` via `buffer.GetDataSpan()`
 - **Image export** — PNG with the binding's own encoder, raw / PGM via `ImageHelper`; JPEG and OpenCV `Mat` as samples, with no NuGet dependency in the package
@@ -287,7 +287,7 @@ Use `v0.8.36.N` for managed binding fixes, bundled dependency updates, or patche
 | Requirement | Version |
 |-------------|---------|
 | .NET SDK | **10.0** |
-| Aravis | **0.8.36 target** (`libaravis-0.8`; compatible with the 0.8 ABI) |
+| Aravis | **0.8.37 target** (`libaravis-0.8`; compatible with the 0.8 ABI) |
 
 ## License
 

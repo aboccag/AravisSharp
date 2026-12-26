@@ -193,9 +193,9 @@ nodeMap.ExecuteCommand("TriggerSoftware");
 
 ## Native Binding Policy
 
-AravisSharp now uses audited hand-crafted bindings only. `AravisNative` exposes the Aravis 0.8.36 functions used by the high-level API, with explicit C# signatures for `GError**`, transfer ownership, UTF-8 strings, GLib-owned memory, and native sizes.
+AravisSharp now uses audited hand-crafted bindings only. `AravisNative` exposes the Aravis 0.8.37 functions used by the high-level API, with explicit C# signatures for `GError**`, transfer ownership, UTF-8 strings, GLib-owned memory, and native sizes.
 
-When a new Aravis function is needed, add it directly to `AravisNative` from the Aravis 0.8.36 C header prototype and cover it with a focused test. Do not reintroduce a generated binding layer.
+When a new Aravis function is needed, add it directly to `AravisNative` from the Aravis 0.8.37 C header prototype and cover it with a focused test. Do not reintroduce a generated binding layer.
 
 ---
 

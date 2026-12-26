@@ -128,7 +128,7 @@ dotnet run --project AravisSharp.Examples -f net10.0
 
 ## 4. Building the Windows NuGet Package (Maintainers)
 
-The `win-x64` runtime is built by CI (`.github/workflows/build-and-publish.yml`, job **build-native**) from the `aravis/` submodule — not from MSYS2's own `mingw-w64-ucrt-x86_64-aravis` package, whose version need not match 0.8.36. The same steps run locally in an MSYS2 **UCRT64** shell:
+The `win-x64` runtime is built by CI (`.github/workflows/build-and-publish.yml`, job **build-native**) from the `aravis/` submodule — not from MSYS2's own `mingw-w64-ucrt-x86_64-aravis` package, whose version need not match 0.8.37. The same steps run locally in an MSYS2 **UCRT64** shell:
 
 1. Install [MSYS2](https://www.msys2.org/) and, in the UCRT64 shell, the packages the workflow lists under `pacboy` (`mingw-w64-ucrt-x86_64-gcc`, `-glib2`, `-libxml2`, `-libusb`, `-meson`, `-ninja`, `-pkg-config`, `-binutils`).
 2. Prepare the patched source with `.github/scripts/prepare-aravis-source.sh`, then build and install Aravis into `$MINGW_PREFIX` (`/ucrt64`) with `meson setup _build _aravis-src <MESON_OPTS> --prefix="$MINGW_PREFIX"` and `ninja -C _build install` (the options are in the workflow's `MESON_OPTS`).
@@ -202,7 +202,7 @@ Architecture: X64
 Framework: .NET 10.0.x
 
 Aravis Library: libaravis-0.8-0.dll
-Aravis Status: ✓ Available (0.8.36)
+Aravis Status: ✓ Available (0.8.37)
 
 === Aravis Interfaces ===
 Number of interfaces: 3

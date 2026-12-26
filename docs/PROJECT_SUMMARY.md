@@ -2,7 +2,7 @@
 
 ## Overview
 
-AravisSharp provides C# bindings for the [Aravis](https://github.com/AravisProject/aravis) industrial camera library, currently pinned to the stable Aravis 0.8.36 / `libaravis-0.8` ABI. It supports USB3 Vision and GigE Vision cameras on Windows, Linux, and macOS through a cross-platform `DllImportResolver` and a single NuGet package that bundles the native runtimes.
+AravisSharp provides C# bindings for the [Aravis](https://github.com/AravisProject/aravis) industrial camera library, currently pinned to the stable Aravis 0.8.37 / `libaravis-0.8` ABI. It supports USB3 Vision and GigE Vision cameras on Windows, Linux, and macOS through a cross-platform `DllImportResolver` and a single NuGet package that bundles the native runtimes.
 
 **Tested cameras**: Basler acA1920-40gm (GigE Vision), Opto Engineering ITA24-GM-10C (GigE Vision) and Basler acA2040-90um (USB3 Vision, WinUSB) on Windows 11 x64 with the full test suite; Basler acA720-520um (USB3 Vision) during development on Linux and Windows. See the README's "Tested cameras".
 

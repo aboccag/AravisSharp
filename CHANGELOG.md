@@ -3,9 +3,9 @@
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Package versions mirror the native Aravis version they target (`0.8.36` targets
-`libaravis-0.8` at 0.8.36; fixes on the same Aravis version, in the binding or as patches of the
-bundled libraries, use a fourth component such as `0.8.36.1`), so this project does not follow plain Semantic Versioning. See the
+Package versions mirror the native Aravis version they target (`0.8.37` targets
+`libaravis-0.8` at 0.8.37; fixes on the same Aravis version, in the binding or as patches of the
+bundled libraries, use a fourth component such as `0.8.37.1`), so this project does not follow plain Semantic Versioning. See the
 *Versioning* section of the README.
 
 ## [Unreleased]
@@ -37,6 +37,15 @@ get another result.
   (Mono12Packed, Mono10p...) throw `NotSupportedException` (#24).
 
 ### Changed
+- The package targets and bundles Aravis 0.8.37 instead of 0.8.36. On GigE Vision, a pending
+  acknowledgement is checked before it extends a timeout, and more cameras are in the list of
+  legacy byte orders. On USB3 Vision, a configuration descriptor that cannot be read no longer
+  causes an invalid read. See the `NEWS.md` of Aravis for the rest (#41).
+- **Breaking:** `Buffer.SystemTimestamp` comes from a monotonic clock with Aravis 0.8.37, and is no
+  longer a date. The type is the same, so nothing warns at compile time: code that converts it to a
+  `DateTime` gets a wrong date. Read `DateTime.UtcNow` when the frame arrives instead. Differences
+  between two frames keep their meaning, and no longer jump when the clock of the computer is set.
+  `Buffer.Timestamp` changes in the same way on the fake camera only (#41).
 - **Breaking:** `ImageHelper.SaveToPng` and `SaveToPgm` refuse, with `NotSupportedException`,
   a buffer whose payload type is an image one (Image, Multipart...) but whose part 0 is not
   a 2D image: a 3D image, a plane of a planar image or a confidence map. 0.8.36 exported such
@@ -51,7 +60,7 @@ get another result.
   every row uses filter type None, so a file can be larger than before (#25).
 - **Breaking** on a system libaravis older than 0.8.25: `Buffer.ReadImage` and the PGM and
   PNG exports need `arv_buffer_get_image_data` (0.8.25), `arv_buffer_get_n_parts` and
-  `arv_buffer_get_part_data_type` (0.8.23). The package bundles 0.8.36; an
+  `arv_buffer_get_part_data_type` (0.8.23). The package bundles 0.8.37; an
   application on an older system Aravis gets `EntryPointNotFoundException` there (#24).
 - win-x64 natives are built with MSYS2 UCRT64 instead of MinGW64 and need the Universal C
   Runtime (Windows 10 and later) (#16).
